@@ -1,0 +1,638 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		511E47EE29D0E0550022DEBC /* MiniNoteApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 511E47ED29D0E0550022DEBC /* MiniNoteApp.swift */; };
+		511E47F029D0E0550022DEBC /* Persistence.swift in Sources */ = {isa = PBXBuildFile; fileRef = 511E47EF29D0E0550022DEBC /* Persistence.swift */; };
+		511E47F329D0E0550022DEBC /* MiniNote.xcdatamodeld in Sources */ = {isa = PBXBuildFile; fileRef = 511E47F129D0E0550022DEBC /* MiniNote.xcdatamodeld */; };
+		511E47F529D0E0550022DEBC /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 511E47F429D0E0550022DEBC /* ContentView.swift */; };
+		511E47F729D0E0560022DEBC /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 511E47F629D0E0560022DEBC /* Assets.xcassets */; };
+		511E47FB29D0E0560022DEBC /* Preview Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 511E47FA29D0E0560022DEBC /* Preview Assets.xcassets */; };
+		511E480529D0E0560022DEBC /* MiniNoteTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 511E480429D0E0560022DEBC /* MiniNoteTests.swift */; };
+		511E480F29D0E0560022DEBC /* MiniNoteUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 511E480E29D0E0560022DEBC /* MiniNoteUITests.swift */; };
+		511E481129D0E0560022DEBC /* MiniNoteUITestsLaunchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 511E481029D0E0560022DEBC /* MiniNoteUITestsLaunchTests.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		511E480129D0E0560022DEBC /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 511E47E229D0E0550022DEBC /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 511E47E929D0E0550022DEBC;
+			remoteInfo = MiniNote;
+		};
+		511E480B29D0E0560022DEBC /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 511E47E229D0E0550022DEBC /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 511E47E929D0E0550022DEBC;
+			remoteInfo = MiniNote;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		511E47EA29D0E0550022DEBC /* MiniNote.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MiniNote.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		511E47ED29D0E0550022DEBC /* MiniNoteApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MiniNoteApp.swift; sourceTree = "<group>"; };
+		511E47EF29D0E0550022DEBC /* Persistence.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Persistence.swift; sourceTree = "<group>"; };
+		511E47F229D0E0550022DEBC /* MiniNote.xcdatamodel */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcdatamodel; path = MiniNote.xcdatamodel; sourceTree = "<group>"; };
+		511E47F429D0E0550022DEBC /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		511E47F629D0E0560022DEBC /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		511E47F829D0E0560022DEBC /* MiniNote.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = MiniNote.entitlements; sourceTree = "<group>"; };
+		511E47FA29D0E0560022DEBC /* Preview Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = "Preview Assets.xcassets"; sourceTree = "<group>"; };
+		511E480029D0E0560022DEBC /* MiniNoteTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MiniNoteTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		511E480429D0E0560022DEBC /* MiniNoteTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MiniNoteTests.swift; sourceTree = "<group>"; };
+		511E480A29D0E0560022DEBC /* MiniNoteUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MiniNoteUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		511E480E29D0E0560022DEBC /* MiniNoteUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MiniNoteUITests.swift; sourceTree = "<group>"; };
+		511E481029D0E0560022DEBC /* MiniNoteUITestsLaunchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MiniNoteUITestsLaunchTests.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		511E47E729D0E0550022DEBC /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		511E47FD29D0E0560022DEBC /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		511E480729D0E0560022DEBC /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		511E47E129D0E0550022DEBC = {
+			isa = PBXGroup;
+			children = (
+				511E47EC29D0E0550022DEBC /* MiniNote */,
+				511E480329D0E0560022DEBC /* MiniNoteTests */,
+				511E480D29D0E0560022DEBC /* MiniNoteUITests */,
+				511E47EB29D0E0550022DEBC /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		511E47EB29D0E0550022DEBC /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				511E47EA29D0E0550022DEBC /* MiniNote.app */,
+				511E480029D0E0560022DEBC /* MiniNoteTests.xctest */,
+				511E480A29D0E0560022DEBC /* MiniNoteUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		511E47EC29D0E0550022DEBC /* MiniNote */ = {
+			isa = PBXGroup;
+			children = (
+				511E47ED29D0E0550022DEBC /* MiniNoteApp.swift */,
+				511E47EF29D0E0550022DEBC /* Persistence.swift */,
+				511E47F429D0E0550022DEBC /* ContentView.swift */,
+				511E47F629D0E0560022DEBC /* Assets.xcassets */,
+				511E47F829D0E0560022DEBC /* MiniNote.entitlements */,
+				511E47F129D0E0550022DEBC /* MiniNote.xcdatamodeld */,
+				511E47F929D0E0560022DEBC /* Preview Content */,
+			);
+			path = MiniNote;
+			sourceTree = "<group>";
+		};
+		511E47F929D0E0560022DEBC /* Preview Content */ = {
+			isa = PBXGroup;
+			children = (
+				511E47FA29D0E0560022DEBC /* Preview Assets.xcassets */,
+			);
+			path = "Preview Content";
+			sourceTree = "<group>";
+		};
+		511E480329D0E0560022DEBC /* MiniNoteTests */ = {
+			isa = PBXGroup;
+			children = (
+				511E480429D0E0560022DEBC /* MiniNoteTests.swift */,
+			);
+			path = MiniNoteTests;
+			sourceTree = "<group>";
+		};
+		511E480D29D0E0560022DEBC /* MiniNoteUITests */ = {
+			isa = PBXGroup;
+			children = (
+				511E480E29D0E0560022DEBC /* MiniNoteUITests.swift */,
+				511E481029D0E0560022DEBC /* MiniNoteUITestsLaunchTests.swift */,
+			);
+			path = MiniNoteUITests;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		511E47E929D0E0550022DEBC /* MiniNote */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 511E481429D0E0560022DEBC /* Build configuration list for PBXNativeTarget "MiniNote" */;
+			buildPhases = (
+				511E47E629D0E0550022DEBC /* Sources */,
+				511E47E729D0E0550022DEBC /* Frameworks */,
+				511E47E829D0E0550022DEBC /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = MiniNote;
+			productName = MiniNote;
+			productReference = 511E47EA29D0E0550022DEBC /* MiniNote.app */;
+			productType = "com.apple.product-type.application";
+		};
+		511E47FF29D0E0560022DEBC /* MiniNoteTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 511E481729D0E0560022DEBC /* Build configuration list for PBXNativeTarget "MiniNoteTests" */;
+			buildPhases = (
+				511E47FC29D0E0560022DEBC /* Sources */,
+				511E47FD29D0E0560022DEBC /* Frameworks */,
+				511E47FE29D0E0560022DEBC /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				511E480229D0E0560022DEBC /* PBXTargetDependency */,
+			);
+			name = MiniNoteTests;
+			productName = MiniNoteTests;
+			productReference = 511E480029D0E0560022DEBC /* MiniNoteTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		511E480929D0E0560022DEBC /* MiniNoteUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 511E481A29D0E0560022DEBC /* Build configuration list for PBXNativeTarget "MiniNoteUITests" */;
+			buildPhases = (
+				511E480629D0E0560022DEBC /* Sources */,
+				511E480729D0E0560022DEBC /* Frameworks */,
+				511E480829D0E0560022DEBC /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				511E480C29D0E0560022DEBC /* PBXTargetDependency */,
+			);
+			name = MiniNoteUITests;
+			productName = MiniNoteUITests;
+			productReference = 511E480A29D0E0560022DEBC /* MiniNoteUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		511E47E229D0E0550022DEBC /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1420;
+				LastUpgradeCheck = 1420;
+				TargetAttributes = {
+					511E47E929D0E0550022DEBC = {
+						CreatedOnToolsVersion = 14.2;
+					};
+					511E47FF29D0E0560022DEBC = {
+						CreatedOnToolsVersion = 14.2;
+						TestTargetID = 511E47E929D0E0550022DEBC;
+					};
+					511E480929D0E0560022DEBC = {
+						CreatedOnToolsVersion = 14.2;
+						TestTargetID = 511E47E929D0E0550022DEBC;
+					};
+				};
+			};
+			buildConfigurationList = 511E47E529D0E0550022DEBC /* Build configuration list for PBXProject "MiniNote" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 511E47E129D0E0550022DEBC;
+			productRefGroup = 511E47EB29D0E0550022DEBC /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				511E47E929D0E0550022DEBC /* MiniNote */,
+				511E47FF29D0E0560022DEBC /* MiniNoteTests */,
+				511E480929D0E0560022DEBC /* MiniNoteUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		511E47E829D0E0550022DEBC /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				511E47FB29D0E0560022DEBC /* Preview Assets.xcassets in Resources */,
+				511E47F729D0E0560022DEBC /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		511E47FE29D0E0560022DEBC /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		511E480829D0E0560022DEBC /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		511E47E629D0E0550022DEBC /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				511E47EE29D0E0550022DEBC /* MiniNoteApp.swift in Sources */,
+				511E47F329D0E0550022DEBC /* MiniNote.xcdatamodeld in Sources */,
+				511E47F529D0E0550022DEBC /* ContentView.swift in Sources */,
+				511E47F029D0E0550022DEBC /* Persistence.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		511E47FC29D0E0560022DEBC /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				511E480529D0E0560022DEBC /* MiniNoteTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		511E480629D0E0560022DEBC /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				511E481129D0E0560022DEBC /* MiniNoteUITestsLaunchTests.swift in Sources */,
+				511E480F29D0E0560022DEBC /* MiniNoteUITests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		511E480229D0E0560022DEBC /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 511E47E929D0E0550022DEBC /* MiniNote */;
+			targetProxy = 511E480129D0E0560022DEBC /* PBXContainerItemProxy */;
+		};
+		511E480C29D0E0560022DEBC /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 511E47E929D0E0550022DEBC /* MiniNote */;
+			targetProxy = 511E480B29D0E0560022DEBC /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		511E481229D0E0560022DEBC /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		511E481329D0E0560022DEBC /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+			};
+			name = Release;
+		};
+		511E481529D0E0560022DEBC /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = MiniNote/MiniNote.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_ASSET_PATHS = "\"MiniNote/Preview Content\"";
+				DEVELOPMENT_TEAM = 33U48MDT8E;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
+				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
+				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphoneos*]" = YES;
+				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphonesimulator*]" = YES;
+				"INFOPLIST_KEY_UILaunchScreen_Generation[sdk=iphoneos*]" = YES;
+				"INFOPLIST_KEY_UILaunchScreen_Generation[sdk=iphonesimulator*]" = YES;
+				"INFOPLIST_KEY_UIStatusBarStyle[sdk=iphoneos*]" = UIStatusBarStyleDefault;
+				"INFOPLIST_KEY_UIStatusBarStyle[sdk=iphonesimulator*]" = UIStatusBarStyleDefault;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				IPHONEOS_DEPLOYMENT_TARGET = 16.2;
+				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
+				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "@executable_path/../Frameworks";
+				MACOSX_DEPLOYMENT_TARGET = 13.1;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = link.orlangur.MiniNote;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = auto;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		511E481629D0E0560022DEBC /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = MiniNote/MiniNote.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_ASSET_PATHS = "\"MiniNote/Preview Content\"";
+				DEVELOPMENT_TEAM = 33U48MDT8E;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
+				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
+				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphoneos*]" = YES;
+				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphonesimulator*]" = YES;
+				"INFOPLIST_KEY_UILaunchScreen_Generation[sdk=iphoneos*]" = YES;
+				"INFOPLIST_KEY_UILaunchScreen_Generation[sdk=iphonesimulator*]" = YES;
+				"INFOPLIST_KEY_UIStatusBarStyle[sdk=iphoneos*]" = UIStatusBarStyleDefault;
+				"INFOPLIST_KEY_UIStatusBarStyle[sdk=iphonesimulator*]" = UIStatusBarStyleDefault;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				IPHONEOS_DEPLOYMENT_TARGET = 16.2;
+				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
+				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "@executable_path/../Frameworks";
+				MACOSX_DEPLOYMENT_TARGET = 13.1;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = link.orlangur.MiniNote;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = auto;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		511E481829D0E0560022DEBC /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = YES;
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 33U48MDT8E;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.2;
+				MACOSX_DEPLOYMENT_TARGET = 13.1;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = link.orlangur.MiniNoteTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = auto;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/MiniNote.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/MiniNote";
+			};
+			name = Debug;
+		};
+		511E481929D0E0560022DEBC /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = YES;
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 33U48MDT8E;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.2;
+				MACOSX_DEPLOYMENT_TARGET = 13.1;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = link.orlangur.MiniNoteTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = auto;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/MiniNote.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/MiniNote";
+			};
+			name = Release;
+		};
+		511E481B29D0E0560022DEBC /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 33U48MDT8E;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.2;
+				MACOSX_DEPLOYMENT_TARGET = 13.1;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = link.orlangur.MiniNoteUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = auto;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = MiniNote;
+			};
+			name = Debug;
+		};
+		511E481C29D0E0560022DEBC /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 33U48MDT8E;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.2;
+				MACOSX_DEPLOYMENT_TARGET = 13.1;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = link.orlangur.MiniNoteUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = auto;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = MiniNote;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		511E47E529D0E0550022DEBC /* Build configuration list for PBXProject "MiniNote" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				511E481229D0E0560022DEBC /* Debug */,
+				511E481329D0E0560022DEBC /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		511E481429D0E0560022DEBC /* Build configuration list for PBXNativeTarget "MiniNote" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				511E481529D0E0560022DEBC /* Debug */,
+				511E481629D0E0560022DEBC /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		511E481729D0E0560022DEBC /* Build configuration list for PBXNativeTarget "MiniNoteTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				511E481829D0E0560022DEBC /* Debug */,
+				511E481929D0E0560022DEBC /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		511E481A29D0E0560022DEBC /* Build configuration list for PBXNativeTarget "MiniNoteUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				511E481B29D0E0560022DEBC /* Debug */,
+				511E481C29D0E0560022DEBC /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCVersionGroup section */
+		511E47F129D0E0550022DEBC /* MiniNote.xcdatamodeld */ = {
+			isa = XCVersionGroup;
+			children = (
+				511E47F229D0E0550022DEBC /* MiniNote.xcdatamodel */,
+			);
+			currentVersion = 511E47F229D0E0550022DEBC /* MiniNote.xcdatamodel */;
+			path = MiniNote.xcdatamodeld;
+			sourceTree = "<group>";
+			versionGroupType = wrapper.xcdatamodel;
+		};
+/* End XCVersionGroup section */
+	};
+	rootObject = 511E47E229D0E0550022DEBC /* Project object */;
+}
