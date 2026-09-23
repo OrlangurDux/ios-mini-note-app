@@ -1,0 +1,191 @@
+//
+//  SyncEngine.swift
+//  MiniNote
+//
+//  Обрабатывает outbox строго FIFO, без параллелизма по сущностям (§7.1). Единственное
+//  исключение из строгого порядка — запись про заметку с ещё не синхронизированной
+//  категорией: она пропускается и обработка переходит к следующей (§7.1), вместо того
+//  чтобы блокировать всю очередь. Любая другая ошибка (сеть, сервер) останавливает цикл —
+//  следующий цикл начнёт с той же записи.
+//
+
+import Foundation
+import SwiftData
+
+@MainActor
+final class SyncEngine {
+    static let shared = SyncEngine()
+    private init() {}
+
+    private var isRunning = false
+    private let notesRemote = NotesRemoteSource()
+    private let categoriesRemote = CategoriesRemoteSource()
+
+    /// §7.2: гейтинг по токену — истёкший токен завершает синк как no-op, не как ошибку.
+    func runFullCycle(context: ModelContext, userData: UserData?) async {
+        guard !isRunning else { return }
+        isRunning = true
+        defer { isRunning = false }
+
+        guard TokenGate.isValid() else {
+            if userData?.isLogin == true {
+                userData?.sessionExpired = true
+            }
+            return
+        }
+
+        await pushOutbox(context: context)
+        await CategoriesRepository(context: context).pull()
+        await NotesRepository(context: context).pull()
+        await FavoriteReconciler(context: context).reconcile()
+    }
+
+    private enum Outcome {
+        case success
+        case skip
+        case failure(String)
+    }
+
+    private func pushOutbox(context: ModelContext) async {
+        let outbox = OutboxRepository(context: context)
+        for entry in outbox.pending() {
+            switch await process(entry: entry, context: context) {
+            case .success:
+                outbox.remove(entry)
+            case .skip:
+                continue
+            case .failure(let message):
+                entry.attemptCount += 1
+                entry.lastError = message
+                try? context.save()
+                return // строгий FIFO — не перепрыгиваем через упавшую запись
+            }
+        }
+    }
+
+    private func process(entry: OutboxEntry, context: ModelContext) async -> Outcome {
+        switch entry.entityType {
+        case .note:
+            return await processNote(entry: entry, context: context)
+        case .category:
+            return await processCategory(entry: entry, context: context)
+        }
+    }
+
+    private func processCategory(entry: OutboxEntry, context: ModelContext) async -> Outcome {
+        guard let category = fetchCategory(localId: entry.localEntityId, context: context) else {
+            return .success // сущности уже нет локально — запись устарела
+        }
+        let parentServerId = category.parentLocalId.flatMap { fetchCategory(localId: $0, context: context)?.serverId } ?? ""
+
+        do {
+            switch entry.operation {
+            case .create:
+                let dto = CategoryDTO(id: "", parent_id: parentServerId, name: category.name, sort: category.sort)
+                category.serverId = try await categoriesRemote.create(dto)
+                try? context.save()
+                return .success
+            case .update:
+                guard let serverId = category.serverId else {
+                    return .failure("Category has no server id yet")
+                }
+                let dto = CategoryDTO(id: serverId, parent_id: parentServerId, name: category.name, sort: category.sort)
+                _ = try await categoriesRemote.update(dto)
+                return .success
+            case .delete:
+                if let serverId = category.serverId {
+                    _ = try await categoriesRemote.delete(id: serverId)
+                }
+                context.delete(category)
+                try? context.save()
+                return .success
+            }
+        } catch {
+            return .failure(error.localizedDescription)
+        }
+    }
+
+    private func processNote(entry: OutboxEntry, context: ModelContext) async -> Outcome {
+        guard let note = fetchNote(localId: entry.localEntityId, context: context) else {
+            return .success // сущности уже нет локально — запись устарела
+        }
+
+        var categoryServerId = ""
+        if let categoryLocalId = note.categoryLocalId,
+           let category = fetchCategory(localId: categoryLocalId, context: context) {
+            guard let serverId = category.serverId else {
+                return .skip // §7.1: категория ещё не синхронизирована
+            }
+            categoryServerId = serverId
+        }
+
+        do {
+            switch entry.operation {
+            case .create:
+                let dto = NoteDTO(id: "", category_id: categoryServerId, title: note.title, note: note.note, status: note.status)
+                let serverId = try await notesRemote.create(dto)
+                note.serverId = serverId
+                // POST отдаёт только {id, message} — баллон updated_at подтягиваем отдельным GET,
+                // чтобы у свежесозданной заметки сразу был корректный baseline для конфликт-чека.
+                if let created = try? await notesRemote.get(id: serverId),
+                   let updatedAt = DateParsing.parseServerDate(created.updated_at) {
+                    note.serverUpdatedAt = updatedAt
+                }
+                try? context.save()
+                return .success
+            case .update:
+                guard let serverId = note.serverId else {
+                    return .failure("Note has no server id yet")
+                }
+
+                // §7.3: конфликт-чек перед отправкой правки — сверяем текущий updated_at на
+                // сервере с последним известным baseline. Если они разошлись, значит заметку
+                // поменяли параллельно (например, curl'ом или с другого устройства) — правку
+                // НЕ отправляем, а сохраняем снимок серверной версии на самой заметке и отдаём
+                // .success (запись покидает очередь; конфликт живёт в conflictServer*-полях
+                // до ручного разрешения пользователем, а не бесконечно ретраится как ошибка).
+                if let currentServer = try? await notesRemote.get(id: serverId),
+                   let currentServerUpdatedAt = DateParsing.parseServerDate(currentServer.updated_at),
+                   let baseline = note.serverUpdatedAt,
+                   currentServerUpdatedAt != baseline {
+                    note.conflictServerTitle = currentServer.title
+                    note.conflictServerNote = currentServer.note
+                    note.conflictServerStatus = currentServer.status
+                    note.conflictServerUpdatedAt = currentServerUpdatedAt
+                    try? context.save()
+                    return .success
+                }
+
+                let dto = NoteDTO(id: serverId, category_id: categoryServerId, title: note.title, note: note.note, status: note.status)
+                _ = try await notesRemote.update(dto)
+                if let refreshed = try? await notesRemote.get(id: serverId),
+                   let updatedAt = DateParsing.parseServerDate(refreshed.updated_at) {
+                    note.serverUpdatedAt = updatedAt
+                }
+                try? context.save()
+                return .success
+            case .delete:
+                if let serverId = note.serverId {
+                    _ = try await notesRemote.delete(id: serverId)
+                }
+                context.delete(note)
+                try? context.save()
+                return .success
+            }
+        } catch {
+            return .failure(error.localizedDescription)
+        }
+    }
+
+    private func fetchNote(localId: UUID, context: ModelContext) -> Note? {
+        var descriptor = FetchDescriptor<Note>(predicate: #Predicate { $0.localId == localId })
+        descriptor.fetchLimit = 1
+        return try? context.fetch(descriptor).first
+    }
+
+    private func fetchCategory(localId: UUID, context: ModelContext) -> Category? {
+        var descriptor = FetchDescriptor<Category>(predicate: #Predicate { $0.localId == localId })
+        descriptor.fetchLimit = 1
+        return try? context.fetch(descriptor).first
+    }
+}

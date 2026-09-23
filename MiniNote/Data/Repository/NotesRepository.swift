@@ -1,0 +1,165 @@
+//
+//  NotesRepository.swift
+//  MiniNote
+//
+//  С M3 — точка входа для экранов: пишет локально первой и ставит в очередь (§ архитектура),
+//  сеть напрямую не дёргает. Онлайн-CRUD из M2 остался в NotesRemoteSource (Data/Remote)
+//  и теперь используется только SyncEngine/pull(). Поиск — локальный LIKE всегда (§6.4:
+//  раньше требовал отдельного онлайн/офлайн пути, теперь один и тот же локальный store и
+//  online, и offline, так что различать не нужно).
+//
+
+import Foundation
+import SwiftData
+
+@MainActor
+struct NotesRepository {
+    let context: ModelContext
+    private var outbox: OutboxRepository { OutboxRepository(context: context) }
+    private let remote = NotesRemoteSource()
+
+    func list() -> [Note] {
+        let all = (try? context.fetch(FetchDescriptor<Note>())) ?? []
+        return all.filter { !$0.pendingDelete }.sorted { $0.updatedAt > $1.updatedAt }
+    }
+
+    func search(_ query: String) -> [Note] {
+        guard !query.isEmpty else { return list() }
+        let q = query.lowercased()
+        return list().filter { $0.title.lowercased().contains(q) || $0.note.lowercased().contains(q) }
+    }
+
+    func categoryName(for note: Note, categories: [Category]) -> String? {
+        guard let id = note.categoryLocalId else { return nil }
+        return categories.first(where: { $0.localId == id })?.name
+    }
+
+    @discardableResult
+    func create(title: String, note: String, status: String, categoryLocalId: UUID?) -> Note {
+        let entity = Note(title: title, note: note, status: status, categoryLocalId: categoryLocalId)
+        context.insert(entity)
+        try? context.save()
+        outbox.enqueue(entityType: .note, operation: .create, localEntityId: entity.localId)
+        SyncScheduler.shared.triggerOpportunistic()
+        return entity
+    }
+
+    func update(_ entity: Note, title: String, note: String, status: String, categoryLocalId: UUID?) {
+        entity.title = title
+        entity.note = note
+        entity.status = status
+        entity.categoryLocalId = categoryLocalId
+        entity.updatedAt = .now
+        try? context.save()
+        outbox.enqueue(entityType: .note, operation: .update, localEntityId: entity.localId)
+        SyncScheduler.shared.triggerOpportunistic()
+    }
+
+    func delete(_ entity: Note) {
+        let physicallyDeleted = outbox.enqueue(entityType: .note, operation: .delete, localEntityId: entity.localId)
+        if !physicallyDeleted {
+            entity.pendingDelete = true
+            try? context.save()
+        }
+        SyncScheduler.shared.triggerOpportunistic()
+    }
+
+    /// Полный пул с сервера — не затирает заметки с неотправленной правкой, а также не
+    /// затирает заметки с ещё не разрешённым конфликтом (§7.3: снимок в conflictServer*
+    /// уже актуален на момент детекта, свежий pull поверх него только запутает пользователя
+    /// до явного выбора «оставить свою / принять сервер»).
+    func pull() async {
+        let dtos: [NoteDTO]
+        do {
+            dtos = try await remote.list()
+        } catch {
+            print("NotesRepository.pull() failed: \(error)")
+            return
+        }
+        let pendingIds = outbox.pendingLocalEntityIds(for: .note)
+        let existing = (try? context.fetch(FetchDescriptor<Note>())) ?? []
+        let categories = (try? context.fetch(FetchDescriptor<Category>())) ?? []
+
+        for dto in dtos {
+            let categoryLocalId = categories.first(where: { $0.serverId == dto.category_id })?.localId
+
+            if let match = existing.first(where: { $0.serverId == dto.id }) {
+                guard !pendingIds.contains(match.localId), match.conflictServerUpdatedAt == nil else { continue }
+                match.title = dto.title
+                match.note = dto.note
+                match.status = dto.status
+                match.categoryLocalId = categoryLocalId
+                if let updatedAt = DateParsing.parseServerDate(dto.updated_at) {
+                    match.updatedAt = updatedAt
+                    match.serverUpdatedAt = updatedAt
+                }
+                // createdAt НЕ трогаем — §5.4: сервер зануляет его после PUT, источник истины локальный.
+
+                // §6.8: избранное подтягиваем с сервера, только если локально не было расхождения
+                // с прежним baseline — иначе затираем ещё не отправленное локальное намерение
+                // (FavoriteReconciler сам его досогласует отдельным вызовом).
+                if match.isStarred == match.serverFavorite {
+                    match.isStarred = dto.favorite
+                }
+                match.serverFavorite = dto.favorite
+            } else {
+                let entity = Note(serverId: dto.id, title: dto.title, note: dto.note, status: dto.status, categoryLocalId: categoryLocalId)
+                entity.createdAt = DateParsing.parseServerDate(dto.created_at) ?? .now
+                let updatedAt = DateParsing.parseServerDate(dto.updated_at) ?? .now
+                entity.updatedAt = updatedAt
+                entity.serverUpdatedAt = updatedAt
+                entity.isStarred = dto.favorite
+                entity.serverFavorite = dto.favorite
+                context.insert(entity)
+            }
+        }
+
+        let serverIds = Set(dtos.map(\.id))
+        for local in existing where local.serverId != nil && !serverIds.contains(local.serverId!) {
+            guard !pendingIds.contains(local.localId) else { continue }
+            context.delete(local)
+        }
+
+        try? context.save()
+    }
+
+    /// §6.8: локально меняем только желаемое состояние — сам toggle-вызов на сервер шлёт
+    /// FavoriteReconciler при следующем цикле синка (эндпоинт не идемпотентен, поэтому его
+    /// нельзя дёргать напрямую отсюда без риска двойного переключения при повторном сохранении).
+    func toggleFavorite(_ entity: Note) {
+        entity.isStarred.toggle()
+        try? context.save()
+        SyncScheduler.shared.triggerOpportunistic()
+    }
+
+    /// §7.3, «оставить свою»: принимаем текущий серверный updated_at как новый baseline и
+    /// заново ставим заметку в очередь — следующий цикл отправит локальную версию поверх.
+    func resolveConflictKeepMine(_ entity: Note) {
+        guard let conflictUpdatedAt = entity.conflictServerUpdatedAt else { return }
+        entity.serverUpdatedAt = conflictUpdatedAt
+        clearConflict(entity)
+        try? context.save()
+        outbox.enqueue(entityType: .note, operation: .update, localEntityId: entity.localId)
+        SyncScheduler.shared.triggerOpportunistic()
+    }
+
+    /// §7.3, «принять сервер»: локальная версия заменяется серверным снимком, отправлять
+    /// больше нечего — запись в очередь НЕ ставим.
+    func resolveConflictUseServer(_ entity: Note) {
+        guard let conflictUpdatedAt = entity.conflictServerUpdatedAt else { return }
+        entity.title = entity.conflictServerTitle ?? entity.title
+        entity.note = entity.conflictServerNote ?? entity.note
+        entity.status = entity.conflictServerStatus ?? entity.status
+        entity.updatedAt = conflictUpdatedAt
+        entity.serverUpdatedAt = conflictUpdatedAt
+        clearConflict(entity)
+        try? context.save()
+    }
+
+    private func clearConflict(_ entity: Note) {
+        entity.conflictServerTitle = nil
+        entity.conflictServerNote = nil
+        entity.conflictServerStatus = nil
+        entity.conflictServerUpdatedAt = nil
+    }
+}

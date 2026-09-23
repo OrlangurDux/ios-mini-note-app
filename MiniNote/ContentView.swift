@@ -6,85 +6,155 @@
 //
 
 import SwiftUI
-import CoreData
+import Combine
+import PopupView
 
 struct ContentView: View {
-    @Environment(\.managedObjectContext) private var viewContext
-
-    @FetchRequest(
-        sortDescriptors: [NSSortDescriptor(keyPath: \Item.timestamp, ascending: true)],
-        animation: .default)
-    private var items: FetchedResults<Item>
+    @EnvironmentObject var userData: UserData
+    @Environment(\.modelContext) private var modelContext
+    @ObservedObject private var syncScheduler = SyncScheduler.shared
+    @StateObject var resultInfo = ResultInfo()
+    @State private var isSigningIn = false
+    @State private var emailHint: String?
+    @State private var mfaChallenge: MFAChallenge?
+    @FocusState private var loginFieldFocused: Bool
+    private let authRepository = AuthRepository()
 
     var body: some View {
-        NavigationView {
-            List {
-                ForEach(items) { item in
-                    NavigationLink {
-                        Text("Item at \(item.timestamp!, formatter: itemFormatter)")
-                    } label: {
-                        Text(item.timestamp!, formatter: itemFormatter)
+        Group {
+            if userData.sessionExpired {
+                SessionExpiredGate()
+            } else if userData.isLogin {
+                AdaptiveShell()
+                    .overlay(alignment: .bottom) {
+                        if !syncScheduler.isOnline {
+                            OfflineBanner().padding(.bottom, 8)
+                        }
+                    }
+            } else {
+                NavigationStack {
+                    ScrollView {
+                        VStack(spacing: 16) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                TextField("Login", text: $userData.login)
+                                    .textFieldStyle(.roundedBorder)
+                                    .autocorrectionDisabled(true)
+                                    .disabledAutoCapitalization()
+                                    .focused($loginFieldFocused)
+                                if let emailHint {
+                                    Text(emailHint)
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+
+                            SecureField("Password", text: $userData.password)
+                                .textFieldStyle(.roundedBorder)
+                                .textContentType(.password)
+
+                            PrimaryButton(title: "Sign In", isDisabled: userData.isLoginButtonDisabled || isSigningIn, action: signIn)
+                                .padding(.top, 4)
+
+                            VStack(spacing: 8) {
+                                NavigationLink(destination: RegisterView().environmentObject(RegisterData())) {
+                                    Text("Sign Up")
+                                }
+                                NavigationLink(destination: ForgotView().environmentObject(ForgotData())) {
+                                    Text("Forgot password?")
+                                }
+                            }
+                            .padding(.top, 8)
+                        }
+                        .frame(maxWidth: 360)
+                        .padding()
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, 40)
+                    }
+                    .scrollDismissesKeyboard(.interactively)
+                    .navigationTitle("MiniNote")
+                    .toolbar {
+                        ToolbarItem {
+                            NavigationLink(destination: ServerListView()) {
+                                Label("Servers", systemImage: "gearshape")
+                            }
+                        }
+                    }
+                    .popup(isPresented: $resultInfo.showingPopover) {
+                        Text(resultInfo.message)
+                            .padding()
+                            .frame(maxWidth: 400)
+                            .background(resultInfo.isError
+                                        ? .red.opacity(0.9)
+                                        : .green.opacity(0.9))
+                            .foregroundColor(.white)
+                            .cornerRadius(10.0)
+                    } customize: {
+                        $0
+                            .type(.floater())
+                            .position(.top)
+                            .animation(.spring())
+                            .closeOnTapOutside(true)
+                            .isOpaque(true)
+                            .dragToDismiss(true)
+                            .autohideIn(5)
+                    }
+                    .onChange(of: loginFieldFocused) { wasFocused, isFocused in
+                        if wasFocused && !isFocused {
+                            checkEmailHint()
+                        }
+                    }
+                    .sheet(item: $mfaChallenge) { challenge in
+                        MFACodeView(challenge: challenge)
                     }
                 }
-                .onDelete(perform: deleteItems)
             }
-            .toolbar {
-#if os(iOS)
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    EditButton()
-                }
-#endif
-                ToolbarItem {
-                    Button(action: addItem) {
-                        Label("Add Item", systemImage: "plus")
-                    }
-                }
+        }
+        .task {
+            let repository = ServerRepository(context: modelContext)
+            await repository.bootstrap()
+            userData.apiServer = repository.activeServer().baseUrl
+            syncScheduler.configure(context: modelContext, userData: userData)
+            if userData.isLogin {
+                syncScheduler.triggerAfterLogin() // §7.2: явный триггер после логина/relaunch с валидным токеном
             }
-            Text("Select an item")
         }
     }
 
-    private func addItem() {
-        withAnimation {
-            let newItem = Item(context: viewContext)
-            newItem.timestamp = Date()
-
-            do {
-                try viewContext.save()
-            } catch {
-                // Replace this implementation with code to handle the error appropriately.
-                // fatalError() causes the application to generate a crash log and terminate. You should not use this function in a shipping application, although it may be useful during development.
-                let nsError = error as NSError
-                fatalError("Unresolved error \(nsError), \(nsError.userInfo)")
-            }
+    private func checkEmailHint() {
+        let email = userData.login
+        guard !email.isEmpty else {
+            emailHint = nil
+            return
+        }
+        Task {
+            let known = await authRepository.checkEmail(email)
+            emailHint = known ? nil : NSLocalizedString("No account found with this email", comment: "")
         }
     }
 
-    private func deleteItems(offsets: IndexSet) {
-        withAnimation {
-            offsets.map { items[$0] }.forEach(viewContext.delete)
-
-            do {
-                try viewContext.save()
-            } catch {
-                // Replace this implementation with code to handle the error appropriately.
-                // fatalError() causes the application to generate a crash log and terminate. You should not use this function in a shipping application, although it may be useful during development.
-                let nsError = error as NSError
-                fatalError("Unresolved error \(nsError), \(nsError.userInfo)")
+    private func signIn() {
+        isSigningIn = true
+        Task {
+            let outcome = await authRepository.login(email: userData.login, password: userData.password)
+            isSigningIn = false
+            switch outcome {
+            case .success:
+                userData.accessToken = KeychainStore.read(for: KeychainKey.accessToken) ?? ""
+                userData.isLogin = true
+                syncScheduler.triggerAfterLogin()
+            case .mfaRequired(let mfaToken, let expiresInSeconds):
+                mfaChallenge = MFAChallenge(token: mfaToken, expiresInSeconds: expiresInSeconds)
+            case .failure(let message):
+                resultInfo.showingPopover = true
+                resultInfo.isError = true
+                resultInfo.message = message
             }
         }
     }
 }
 
-private let itemFormatter: DateFormatter = {
-    let formatter = DateFormatter()
-    formatter.dateStyle = .short
-    formatter.timeStyle = .medium
-    return formatter
-}()
-
 struct ContentView_Previews: PreviewProvider {
     static var previews: some View {
-        ContentView().environment(\.managedObjectContext, PersistenceController.preview.container.viewContext)
+        ContentView().environmentObject(UserData())
     }
 }

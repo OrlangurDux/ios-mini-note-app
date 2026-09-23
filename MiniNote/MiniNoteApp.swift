@@ -6,15 +6,26 @@
 //
 
 import SwiftUI
+import SwiftData
 
 @main
 struct MiniNoteApp: App {
-    let persistenceController = PersistenceController.shared
+    // §6.10: два независимых контрола — системная тема сама решает; ручной light/dark
+    // применяется только пока системная выключена (UI переключателей — SettingsView).
+    @AppStorage(ThemeSettings.useSystemThemeKey) private var useSystemTheme = true
+    @AppStorage(ThemeSettings.isDarkThemeKey) private var isDarkTheme = false
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
-                .environment(\.managedObjectContext, persistenceController.container.viewContext)
+            SplashScreenView()
+                .preferredColorScheme(useSystemTheme ? nil : (isDarkTheme ? .dark : .light))
+                #if os(macOS)
+                .frame(minWidth: 700, minHeight: 420) // M5: корректное поведение при изменении размера окна
+                #endif
+        }
+        .modelContainer(for: [Note.self, Category.self, Server.self, OutboxEntry.self])
+        .commands {
+            MiniNoteCommands()
         }
     }
 }
