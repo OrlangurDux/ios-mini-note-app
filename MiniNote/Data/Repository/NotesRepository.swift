@@ -73,12 +73,35 @@ struct NotesRepository {
         do {
             dtos = try await remote.list()
         } catch {
+            #if DEBUG
             print("NotesRepository.pull() failed: \(error)")
+            #endif
             return
         }
         let pendingIds = outbox.pendingLocalEntityIds(for: .note)
-        let existing = (try? context.fetch(FetchDescriptor<Note>())) ?? []
+        var existing = (try? context.fetch(FetchDescriptor<Note>())) ?? []
         let categories = (try? context.fetch(FetchDescriptor<Category>())) ?? []
+
+        // §7.4: схлопываем дубли по serverId (след гонок прежних версий), прежде чем upsert
+        // искал совпадение — иначе правка попадала бы в случайный из дублей.
+        let duplicates = DuplicateCollapser.duplicates(
+            in: existing,
+            serverId: \.serverId,
+            isPending: { pendingIds.contains($0.localId) },
+            createdAt: \.createdAt,
+            stableKey: { $0.localId.uuidString }
+        )
+        if !duplicates.isEmpty {
+            let removed = Set(duplicates.map { ObjectIdentifier($0.duplicate) })
+            for pair in duplicates {
+                // Избранное — желаемое состояние: если у дубля оно отличалось, не теряем.
+                if pair.duplicate.isStarred != pair.duplicate.serverFavorite {
+                    pair.keeper.isStarred = pair.duplicate.isStarred
+                }
+                context.delete(pair.duplicate)
+            }
+            existing.removeAll { removed.contains(ObjectIdentifier($0)) }
+        }
 
         for dto in dtos {
             let categoryLocalId = categories.first(where: { $0.serverId == dto.category_id })?.localId

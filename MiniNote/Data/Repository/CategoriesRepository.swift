@@ -57,11 +57,37 @@ struct CategoriesRepository {
         } catch {
             // Раньше ошибка молча проглатывалась — экран так и оставался пустым без единого
             // следа в логах, почему. Печатаем хотя бы в консоль, пока нет UI для этого.
+            #if DEBUG
             print("CategoriesRepository.pull() failed: \(error)")
+            #endif
             return
         }
         let pendingIds = outbox.pendingLocalEntityIds(for: .category)
-        let existing = (try? context.fetch(FetchDescriptor<Category>())) ?? []
+        var existing = (try? context.fetch(FetchDescriptor<Category>())) ?? []
+
+        // §7.4: схлопываем дубли по serverId; ссылки заметок и дочерних категорий
+        // переносятся на оставшуюся запись.
+        let duplicates = DuplicateCollapser.duplicates(
+            in: existing,
+            serverId: \.serverId,
+            isPending: { pendingIds.contains($0.localId) },
+            createdAt: { _ in .distantPast },
+            stableKey: { $0.localId.uuidString }
+        )
+        if !duplicates.isEmpty {
+            let notes = (try? context.fetch(FetchDescriptor<Note>())) ?? []
+            let removed = Set(duplicates.map { ObjectIdentifier($0.duplicate) })
+            for pair in duplicates {
+                for note in notes where note.categoryLocalId == pair.duplicate.localId {
+                    note.categoryLocalId = pair.keeper.localId
+                }
+                for category in existing where category.parentLocalId == pair.duplicate.localId {
+                    category.parentLocalId = pair.keeper.localId
+                }
+                context.delete(pair.duplicate)
+            }
+            existing.removeAll { removed.contains(ObjectIdentifier($0)) }
+        }
 
         var parentLocalIdByServerId: [String: UUID] = [:]
         for dto in dtos {

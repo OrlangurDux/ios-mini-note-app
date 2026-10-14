@@ -16,6 +16,7 @@ struct ServerListView: View {
     @Query(sort: \Server.name) private var servers: [Server]
     @State private var activeServerId: String?
     @State private var isAddingServer = false
+    @State private var editingServer: Server?
 
     private var repository: ServerRepository { ServerRepository(context: modelContext) }
 
@@ -46,6 +47,15 @@ struct ServerListView: View {
                     // §6.1: «иконкой удаления» — видимая кнопка, не только swipe (на Mac со
                     // мышью строку списка почти нечем «смахнуть», в отличие от iOS/iPadOS).
                     if !server.isDefault {
+                        Button {
+                            editingServer = server
+                        } label: {
+                            Image(systemName: "pencil")
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(.tint)
+                        .accessibilityLabel("Edit")
+
                         Button(role: .destructive) {
                             Task { await delete(server) }
                         } label: {
@@ -53,10 +63,31 @@ struct ServerListView: View {
                         }
                         .buttonStyle(.plain)
                         .foregroundStyle(.red)
+                        .accessibilityLabel("Delete")
                     }
                 }
                 .swipeActions(edge: .trailing) {
                     if !server.isDefault {
+                        Button(role: .destructive) {
+                            Task { await delete(server) }
+                        } label: {
+                            Label("Delete", systemImage: "trash")
+                        }
+                        Button {
+                            editingServer = server
+                        } label: {
+                            Label("Edit", systemImage: "pencil")
+                        }
+                        .tint(.accentColor)
+                    }
+                }
+                .contextMenu {
+                    if !server.isDefault {
+                        Button {
+                            editingServer = server
+                        } label: {
+                            Label("Edit", systemImage: "pencil")
+                        }
                         Button(role: .destructive) {
                             Task { await delete(server) }
                         } label: {
@@ -79,6 +110,16 @@ struct ServerListView: View {
         .sheet(isPresented: $isAddingServer) {
             ServerEditView { name, url in
                 repository.add(name: name, baseUrl: url)
+            }
+        }
+        .sheet(item: $editingServer) { server in
+            ServerEditView(server: server) { name, url in
+                Task {
+                    await repository.update(server, name: name, baseUrl: url)
+                    if server.id.uuidString == activeServerId {
+                        userData.apiServer = url
+                    }
+                }
             }
         }
         .task {
@@ -106,8 +147,24 @@ struct ServerEditView: View {
     @State private var baseUrl: String = ""
     @State private var isChecking = false
     @State private var unreachableWarning: String?
+    @State private var addressError: LocalizedStringKey?
+    private let existingServer: Server?
     let onSave: (String, String) -> Void
     private let versionRepository = VersionRepository()
+
+    /// Добавление нового сервера.
+    init(onSave: @escaping (String, String) -> Void) {
+        self.existingServer = nil
+        self.onSave = onSave
+    }
+
+    /// Правка пользовательского сервера (§6.1): та же форма, поля предзаполнены.
+    init(server: Server, onSave: @escaping (String, String) -> Void) {
+        self.existingServer = server
+        self.onSave = onSave
+        _name = State(initialValue: server.name)
+        _baseUrl = State(initialValue: server.baseUrl)
+    }
 
     private var isSaveDisabled: Bool {
         name.isEmpty || baseUrl.isEmpty || isChecking
@@ -125,11 +182,20 @@ struct ServerEditView: View {
                         .textFieldStyle(.roundedBorder)
                         .disabledAutoCapitalization()
 
-                    TextField("Address (https://…)", text: $baseUrl)
+                    TextField("Address (https://…)", text: $baseUrl, prompt: Text(AppConfig.addressPlaceholder))
                         .textFieldStyle(.roundedBorder)
                         .disabledAutoCapitalization()
                         .autocorrectionDisabled(true)
-                        .onChange(of: baseUrl) { _, _ in unreachableWarning = nil }
+                        .onChange(of: baseUrl) { _, _ in
+                            unreachableWarning = nil
+                            addressError = nil
+                        }
+
+                    if let addressError {
+                        Text(addressError)
+                            .font(.caption)
+                            .foregroundStyle(.red)
+                    }
 
                     if isChecking {
                         ProgressView()
@@ -147,7 +213,7 @@ struct ServerEditView: View {
                 .padding(.top, 40)
             }
             .scrollDismissesKeyboard(.interactively)
-            .navigationTitle("New server")
+            .navigationTitle(existingServer == nil ? "New server" : "Edit server")
             .toolbar {
                 ToolbarItem {
                     Button("Cancel") { presentationMode.wrappedValue.dismiss() }
@@ -161,6 +227,18 @@ struct ServerEditView: View {
     /// равно добавить», второй тап сохраняет без повторной проверки (dev-сервер может быть
     /// временно офлайн — см. §9 про самостоятельно выбираемый адрес).
     private func attemptSave() {
+        // §6.1: проверка адреса одна на добавление и правку — http:// в Release отклоняется,
+        // адрес без схемы получает https://, служебный /api/v1 отбрасывается.
+        switch ServerAddress.normalize(baseUrl) {
+        case .failure(.httpNotAllowed):
+            addressError = "Only HTTPS addresses are allowed"
+            return
+        case .failure:
+            addressError = "Enter a valid server address"
+            return
+        case .success(let normalized):
+            baseUrl = normalized
+        }
         guard unreachableWarning == nil else {
             commitSave()
             return

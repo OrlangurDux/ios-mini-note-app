@@ -17,22 +17,6 @@
 import SwiftUI
 import SwiftData
 
-/// Выбранные фильтры списка заметок переживают перезапуск (UserDefaults через @AppStorage).
-/// Тот же ключ пишет AdaptiveShell, когда тап по категории открывает «Заметки» с этой категорией.
-enum NoteFilterStore {
-    static let statusKey = "noteFilter.status"
-    static let categoryKey = "noteFilter.category"
-    static let favoritesKey = "noteFilter.favorites"
-
-    /// «Показать заметки категории»: статус сбрасывается на «Все», как и «Избранное».
-    static func show(category: Category) {
-        let defaults = UserDefaults.standard
-        defaults.set("", forKey: statusKey)
-        defaults.set(category.localId.uuidString, forKey: categoryKey)
-        defaults.set(false, forKey: favoritesKey)
-    }
-}
-
 struct NoteList: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
@@ -40,9 +24,9 @@ struct NoteList: View {
     private var notes: [Note]
     @Query(sort: \Category.sort) private var categories: [Category]
     @State private var searchText = ""
-    @AppStorage(NoteFilterStore.statusKey) private var storedStatus = ""
-    @AppStorage(NoteFilterStore.categoryKey) private var storedCategory = ""
-    @AppStorage(NoteFilterStore.favoritesKey) private var favoritesOnly = false
+    /// §6.18: один активный фильтр, хранится строкой в UserDefaults (переживает запуск).
+    @AppStorage(NoteFilterStore.key) private var storedFilter = NoteFilter.all.rawValue
+    @State private var isSearchPresented = false
     @Binding var selection: Note?
     /// Как показать редактор новой заметки решает вызывающая сторона (AdaptiveShell) — на
     /// iPhone это push поверх списка, на iPad/Mac список остаётся на месте, а редактор
@@ -55,48 +39,42 @@ struct NoteList: View {
     /// Правка из свайпа по строке: контейнер (AdaptiveShell) решает, push это или detail-колонка.
     let onEditNote: (Note) -> Void
 
-    private var statusFilter: String? { storedStatus.isEmpty ? nil : storedStatus }
-
     /// Сохранённая категория могла быть удалена — тогда фильтр считается «Все», а не пустым списком.
-    private var categoryFilter: UUID? {
-        guard let id = UUID(uuidString: storedCategory),
-              categories.contains(where: { $0.localId == id }) else { return nil }
-        return id
+    private var filter: NoteFilter {
+        let value = NoteFilter(rawValue: storedFilter)
+        if case .category(let id) = value, !categories.contains(where: { $0.localId == id }) {
+            return .all
+        }
+        return value
     }
 
-    private var statusBinding: Binding<String?> {
-        Binding(get: { statusFilter }, set: { storedStatus = $0 ?? "" })
+    private var filterBinding: Binding<NoteFilter> {
+        Binding(get: { filter }, set: { storedFilter = $0.rawValue })
     }
 
-    private var categoryBinding: Binding<UUID?> {
-        Binding(get: { categoryFilter }, set: { storedCategory = $0?.uuidString ?? "" })
-    }
+    private var favoritesOnly: Bool { filter == .starred }
 
     private var filterBar: some View {
-        NoteFilterBar(
-            statusFilter: statusBinding,
-            categoryFilter: categoryBinding,
-            favoritesOnly: $favoritesOnly,
-            categories: categories
-        )
+        NoteFilterBar(filter: filterBinding, categories: categories)
     }
 
     private var filteredNotes: [Note] {
         var result = searchText.isEmpty ? notes : NotesRepository(context: modelContext).search(searchText)
 
-        if let statusFilter {
-            result = result.filter { $0.status == statusFilter }
-        }
-        if let categoryFilter {
+        switch filter {
+        case .all:
+            break
+        case .starred:
+            result = result.filter(\.isStarred)
+        case .status(let status):
+            result = result.filter { $0.status == status }
+        case .category(let categoryFilter):
             // §6.5: фильтр по категории включает вложенные — переиспользуем дерево из M6.
             let ids = CategoryTree.idsIncludingDescendants(of: categoryFilter, in: categories)
             result = result.filter { note in
                 guard let noteCategoryId = note.categoryLocalId else { return false }
                 return ids.contains(noteCategoryId)
             }
-        }
-        if favoritesOnly {
-            result = result.filter(\.isStarred)
         }
         return result
     }
@@ -165,7 +143,13 @@ struct NoteList: View {
                 }
             }
         }
-        .searchable(text: $searchText)
+        .searchable(text: $searchText, isPresented: $isSearchPresented)
+        // §6.18: тап по категории в «Категориях» закрывает открытый поиск — иначе его результаты
+        // перекрыли бы выбранную категорию.
+        .onReceive(NotificationCenter.default.publisher(for: .miniNoteCategoryFilterOpened)) { _ in
+            searchText = ""
+            isSearchPresented = false
+        }
         .navigationTitle("Notes")
         #if os(iOS)
         // Инлайн-заголовок на одной линии с кнопкой «добавить» — без пустой зоны большого заголовка.
@@ -177,7 +161,7 @@ struct NoteList: View {
             if horizontalSizeClass == .compact {
                 ToolbarItem {
                     Button {
-                        favoritesOnly.toggle()
+                        filterBinding.wrappedValue = favoritesOnly ? .all : .starred
                     } label: {
                         Label("Favorites", systemImage: favoritesOnly ? "star.circle.fill" : "star.circle")
                             .foregroundStyle(favoritesOnly ? Color.yellow : Color.secondary)

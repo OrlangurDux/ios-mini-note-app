@@ -91,7 +91,9 @@ struct NoteEdit: View {
             Divider()
 
             MilkdownEditor(text: $noteBody, commander: commander, onError: { error in
+                #if DEBUG
                 print("MilkdownEditor error: \(error)")
+                #endif
             })
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }

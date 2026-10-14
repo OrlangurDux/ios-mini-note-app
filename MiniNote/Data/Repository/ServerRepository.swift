@@ -10,6 +10,65 @@
 import Foundation
 import SwiftData
 
+/// Build-time константы (§6.1, §9): сервер по умолчанию и допустимость HTTP зависят от
+/// конфигурации сборки. Всё приложение читает их отсюда, а не из литералов на экранах.
+enum AppConfig {
+    #if DEBUG
+    static let allowsCleartext = true
+    static let defaultServerName = "Local server"
+    static let defaultServerBaseUrl = "http://localhost:9077"
+    static let addressPlaceholder = "http://localhost:9077"
+    #else
+    static let allowsCleartext = false
+    static let defaultServerName = "MiniNote"
+    static let defaultServerBaseUrl = "https://mini-note.app"
+    static let addressPlaceholder = "https://notes.example.com"
+    #endif
+}
+
+/// Нормализация и проверка адреса сервера (§6.1): общая для добавления и правки.
+/// Хранится адрес без служебного хвоста `/api/v1` — путь к API добавляет APIClient.
+enum ServerAddress {
+    enum Failure: Error, Equatable {
+        case empty
+        /// http:// в сборке, где разрешён только HTTPS.
+        case httpNotAllowed
+        case invalid
+    }
+
+    static func normalize(_ input: String, allowsCleartext: Bool = AppConfig.allowsCleartext) -> Result<String, Failure> {
+        var text = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return .failure(.empty) }
+
+        if let range = text.range(of: "://") {
+            let scheme = text[..<range.lowerBound].lowercased()
+            switch scheme {
+            case "https": break
+            case "http": if !allowsCleartext { return .failure(.httpNotAllowed) }
+            default: return .failure(.invalid)
+            }
+            text = scheme + "://" + text[range.upperBound...]
+        } else {
+            text = "https://" + text
+        }
+
+        guard var components = URLComponents(string: text),
+              let host = components.host, !host.isEmpty
+        else { return .failure(.invalid) }
+        components.query = nil
+        components.fragment = nil
+
+        var path = components.path
+        while path.hasSuffix("/") { path.removeLast() }
+        if path.lowercased().hasSuffix("/api/v1") { path.removeLast("/api/v1".count) }
+        while path.hasSuffix("/") { path.removeLast() }
+        components.path = path
+
+        guard let result = components.string else { return .failure(.invalid) }
+        return .success(result)
+    }
+}
+
 @MainActor
 struct ServerRepository {
     private let context: ModelContext
@@ -20,7 +79,6 @@ struct ServerRepository {
         self.context = context
     }
 
-    /// Подтверждено пользователем (домен в §5.8 ТЗ про аватары был лишь предположением).
     private static let productionBaseUrl = "https://mini-note.app"
 
     /// Создаёт сервер по умолчанию при первом запуске (мигрируя старый одиночный api_url,
@@ -29,7 +87,7 @@ struct ServerRepository {
         let servers = list()
         if servers.isEmpty {
             let migratedURL = UserDefaults.standard.string(forKey: Self.legacyApiUrlKey)
-            let defaultServer = Server(name: "Default", baseUrl: migratedURL ?? Self.productionBaseUrl, isDefault: true)
+            let defaultServer = Server(name: AppConfig.defaultServerName, baseUrl: migratedURL ?? AppConfig.defaultServerBaseUrl, isDefault: true)
             context.insert(defaultServer)
             try? context.save()
             await setActive(defaultServer)
@@ -37,8 +95,18 @@ struct ServerRepository {
             // Миграция для уже существующих локальных установок: более ранняя версия этого
             // же кода могла создать Default с пустым baseUrl (до того как появился реальный
             // дефолт-адрес) — чиним на лету, а не оставляем нерабочую запись навсегда.
-            if let defaultServer = servers.first(where: { $0.isDefault }), defaultServer.baseUrl.isEmpty {
-                defaultServer.baseUrl = Self.productionBaseUrl
+            if let defaultServer = servers.first(where: { $0.isDefault }) {
+                if defaultServer.baseUrl.isEmpty {
+                    defaultServer.baseUrl = AppConfig.defaultServerBaseUrl
+                }
+                // §6.1: сервер по умолчанию задаётся конфигурацией сборки. Debug-установка,
+                // созданная до этого правила (продовый «Default»), переезжает на локальный.
+                if defaultServer.name == "Default" {
+                    defaultServer.name = AppConfig.defaultServerName
+                    if defaultServer.baseUrl == Self.productionBaseUrl {
+                        defaultServer.baseUrl = AppConfig.defaultServerBaseUrl
+                    }
+                }
                 try? context.save()
             }
             await ActiveServerHolder.shared.update(baseURL: activeServer(in: servers).baseUrl)
@@ -58,7 +126,7 @@ struct ServerRepository {
         return servers.first(where: { $0.id.uuidString == activeId })
             ?? servers.first(where: { $0.isDefault })
             ?? servers.first
-            ?? Server(name: "Default", baseUrl: Self.productionBaseUrl, isDefault: true)
+            ?? Server(name: AppConfig.defaultServerName, baseUrl: AppConfig.defaultServerBaseUrl, isDefault: true)
     }
 
     func setActive(_ server: Server) async {
@@ -69,6 +137,18 @@ struct ServerRepository {
     func add(name: String, baseUrl: String) {
         context.insert(Server(name: name, baseUrl: baseUrl, isDefault: false))
         try? context.save()
+    }
+
+    /// §6.1: правка пользовательского сервера. Если он активен — новый адрес применяется
+    /// со следующего же запроса (ActiveServerHolder обновляется сразу).
+    func update(_ server: Server, name: String, baseUrl: String) async {
+        guard !server.isDefault else { return }
+        server.name = name
+        server.baseUrl = baseUrl
+        try? context.save()
+        if server.id.uuidString == UserDefaults.standard.string(forKey: Self.activeServerIdKey) {
+            await ActiveServerHolder.shared.update(baseURL: baseUrl)
+        }
     }
 
     func delete(_ server: Server) async {

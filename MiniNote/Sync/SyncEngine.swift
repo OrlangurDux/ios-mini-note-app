@@ -201,3 +201,40 @@ final class SyncEngine {
         return try? context.fetch(descriptor).first
     }
 }
+
+/// §7.4: уникальность serverId среди записей, у которых он есть. На уровне схемы SwiftData
+/// @Attribute(.unique) на существующем хранилище с уже накопленными дублями не применить без
+/// риска падения при миграции, поэтому инвариант держит upsert: серийный pull на MainActor
+/// (дубли не создаются) плюс схлопывание дублей, оставшихся от прежних версий.
+enum DuplicateCollapser {
+    /// Для каждого serverId, встречающегося более одного раза, выбирает «оставляемую» запись:
+    /// сначала та, у которой есть неотправленная операция (`isPending`), затем самая ранняя (при равенстве — по стабильному ключу).
+    /// Возвращает пары (дубль, оставляемая) — вызывающий переносит ссылки и удаляет дубли.
+    static func duplicates<T>(
+        in items: [T],
+        serverId: (T) -> String?,
+        isPending: (T) -> Bool,
+        createdAt: (T) -> Date,
+        stableKey: (T) -> String
+    ) -> [(duplicate: T, keeper: T)] {
+        var groups: [String: [T]] = [:]
+        for item in items {
+            guard let id = serverId(item), !id.isEmpty else { continue }
+            groups[id, default: []].append(item)
+        }
+        var result: [(duplicate: T, keeper: T)] = []
+        for group in groups.values where group.count > 1 {
+            let sorted = group.sorted { lhs, rhs in
+                let lp = isPending(lhs), rp = isPending(rhs)
+                if lp != rp { return lp }
+                let lc = createdAt(lhs), rc = createdAt(rhs)
+                if lc != rc { return lc < rc }
+                return stableKey(lhs) < stableKey(rhs)
+            }
+            for duplicate in sorted.dropFirst() {
+                result.append((duplicate, sorted[0]))
+            }
+        }
+        return result
+    }
+}

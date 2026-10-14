@@ -95,3 +95,61 @@ struct ProfileRepository {
         URLComponents(string: otpauthURL)?.queryItems?.first(where: { $0.name == "secret" })?.value
     }
 }
+
+// MARK: - Удаление аккаунта (§6.16)
+
+enum DeleteAccountOutcome: Equatable {
+    case success
+    case failure(String)
+}
+
+extension ProfileRepository {
+    /// DELETE /users/profile с Bearer-токеном, без тела. Подтверждено curl'ом на живом бэкенде:
+    /// 200 `{"success":true,"data":"User and notes deleted"}`; токен после этого формально
+    /// ещё «валиден» (JWT), но профиль отвечает 400 — поэтому сессию чистит сам клиент.
+    /// Только онлайн-вызов, НЕ через outbox: необратимую операцию нельзя откладывать.
+    func deleteAccount() async -> DeleteAccountOutcome {
+        do {
+            let response = try await client.send(
+                path: "/api/v1/users/profile",
+                method: "DELETE",
+                requiresAuth: true,
+                as: Response.self
+            )
+            guard response.success else {
+                return .failure(response.error?.message ?? NSLocalizedString("Could not delete account", comment: ""))
+            }
+            return .success
+        } catch {
+            return .failure(error.localizedDescription)
+        }
+    }
+}
+
+/// Состояние экрана удаления: пока запрос в полёте, повторный вызов игнорируется
+/// (двойной тап не шлёт два запроса); при ошибке локальные данные не трогаются.
+@MainActor
+final class AccountDeletionModel: ObservableObject {
+    @Published private(set) var isDeleting = false
+    @Published private(set) var errorMessage: String?
+    private let repository: ProfileRepository
+
+    init(repository: ProfileRepository = ProfileRepository()) {
+        self.repository = repository
+    }
+
+    /// true — аккаунт удалён на сервере, вызывающий обязан очистить локальную сессию.
+    func delete() async -> Bool {
+        guard !isDeleting else { return false }
+        isDeleting = true
+        errorMessage = nil
+        defer { isDeleting = false }
+        switch await repository.deleteAccount() {
+        case .success:
+            return true
+        case .failure(let message):
+            errorMessage = message
+            return false
+        }
+    }
+}

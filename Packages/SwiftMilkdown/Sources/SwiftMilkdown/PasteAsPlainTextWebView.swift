@@ -50,6 +50,10 @@ final class PasteAsPlainTextWebView: WKWebView {
       return (super.keyCommands ?? []) + [pasteAsPlainText]
     }
 
+    // MiniNote: системная панель над клавиатурой (стрелки ↑↓ и «Готово») перекрывает нижние
+    // строки текста при наборе — нативная панель форматирования у нас уже есть, а эту убираем.
+    override var inputAccessoryView: UIView? { nil }
+
     @objc private func handlePasteAsPlainTextKeyCommand() {
       if let text = pasteboard.plainText {
         onPasteAsPlainText?(text)

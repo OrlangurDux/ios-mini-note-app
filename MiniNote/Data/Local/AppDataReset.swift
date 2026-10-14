@@ -22,5 +22,6 @@ enum AppDataReset {
             context.delete(entry)
         }
         try? context.save()
+        NoteFilterStore.reset()
     }
 }

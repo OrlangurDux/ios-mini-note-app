@@ -31,10 +31,18 @@ struct ForgotView: View {
                                       isDisabled: forgotData.isForgotButtonDisabled || isSubmitting,
                                       action: forgot)
                     } else {
+                        // §6.2: код восстановления — токен из письма (32 hex-символа), не 6 цифр:
+                        // буквы и цифры до 64 символов, регистр сохраняется, пробелы и переводы
+                        // строк при вставке отбрасываются, моноширинный шрифт без автокоррекции.
                         TextField("Token",  text: $forgotData.restoreToken)
                             .textFieldStyle(.roundedBorder)
+                            .font(.system(.body, design: .monospaced))
                             .autocorrectionDisabled(true)
                             .disabledAutoCapitalization()
+                            .onChange(of: forgotData.restoreToken) { _, value in
+                                let cleaned = RestoreToken.sanitize(value)
+                                if cleaned != value { forgotData.restoreToken = cleaned }
+                            }
 
                         SecureField("Password", text: $forgotData.password)
                             .textFieldStyle(.roundedBorder)
@@ -113,5 +121,21 @@ struct ForgotView: View {
 struct ForgotView_Previews: PreviewProvider {
     static var previews: some View {
         ForgotView().environmentObject(ForgotData()).environmentObject(UserData())
+    }
+}
+
+/// Ввод кода восстановления пароля (§6.2).
+enum RestoreToken {
+    static let maxLength = 64
+
+    /// Убирает пробелы и переводы строк (в т.ч. при вставке из письма), оставляет только
+    /// буквы и цифры, не меняет регистр, ограничивает длину.
+    static func sanitize(_ input: String) -> String {
+        String(input.filter { $0.isASCII && ($0.isLetter || $0.isNumber) }.prefix(maxLength))
+    }
+
+    /// Минимальная проверка на клиенте: непустой токен из букв/цифр (реальную делает сервер).
+    static func isPlausible(_ input: String) -> Bool {
+        !sanitize(input).isEmpty
     }
 }
