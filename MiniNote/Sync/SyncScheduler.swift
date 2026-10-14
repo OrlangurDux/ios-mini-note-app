@@ -42,6 +42,13 @@ final class SyncScheduler: ObservableObject {
         run()
     }
 
+    /// Для pull-to-refresh: тот же полный цикл (отправка очереди → pull → избранное), но с
+    /// ожиданием завершения, чтобы индикатор обновления снимался по факту окончания синка.
+    func syncNow() async {
+        guard let context else { return }
+        await SyncEngine.shared.runFullCycle(context: context, userData: userData)
+    }
+
     func triggerAfterLogin() {
         run()
     }

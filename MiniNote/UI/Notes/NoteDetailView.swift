@@ -24,18 +24,29 @@ struct NoteDetailView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                if note.conflictServerUpdatedAt != nil {
-                    ConflictBanner(note: note, modelContext: modelContext)
-                }
-                HStack {
-                    BadgeView(text: statusDisplayName(note.status), systemImage: statusSystemImage(note.status))
-                    if let categoryName {
-                        BadgeView(text: categoryName, systemImage: "folder")
+                // §6.3: служебные элементы держат обычный отступ от края, а текст заметки —
+                // заметно более узкий (почти во всю ширину), поэтому отступы заданы раздельно.
+                Group {
+                    if note.conflictServerUpdatedAt != nil {
+                        ConflictBanner(note: note, modelContext: modelContext)
+                    }
+                    HStack {
+                        BadgeView(text: statusDisplayName(note.status), systemImage: statusSystemImage(note.status))
+                        if let categoryName {
+                            BadgeView(text: categoryName, systemImage: "folder")
+                        }
                     }
                 }
+                .padding(.horizontal)
+
                 MarkdownView(markdown: note.note)
+                    .padding(.horizontal, 6)
+                    // §6.15: отметка пункта чек-листа не требует входа в правку — меняем строку
+                    // исходника и сохраняем тем же путём, что и обычную правку (локальная запись
+                    // → UPDATE в outbox → сервер; офлайн отправится позже).
+                    .environment(\.checklistToggle, { line in toggleChecklist(atLine: line) })
             }
-            .padding()
+            .padding(.vertical)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .navigationTitle(note.title)
@@ -54,6 +65,12 @@ struct NoteDetailView: View {
                 }
             }
         }
+    }
+    private func toggleChecklist(atLine line: Int) {
+        guard let updated = Checklist.toggling(markdown: note.note, atLine: line) else { return }
+        NotesRepository(context: modelContext).update(
+            note, title: note.title, note: updated, status: note.status, categoryLocalId: note.categoryLocalId
+        )
     }
 }
 

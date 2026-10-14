@@ -15,6 +15,9 @@ struct CategoryEditView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
     let existingCategory: Category?
+    /// Как в NoteEdit: в detail-колонке RegularShell экран встроен по состоянию, а не
+    /// презентован, поэтому dismiss() там ничего не закроет — нужен явный колбэк.
+    var onFinish: (() -> Void)?
     @State private var name: String = ""
     @State private var sort: Int = 0
     @State private var parentLocalId: UUID?
@@ -72,7 +75,11 @@ struct CategoryEditView: View {
         } else {
             repository.create(name: name, sort: sort, parentLocalId: parentLocalId)
         }
-        dismiss()
+        if let onFinish {
+            onFinish()
+        } else {
+            dismiss()
+        }
     }
 }
 

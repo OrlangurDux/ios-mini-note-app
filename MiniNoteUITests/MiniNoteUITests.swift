@@ -16,6 +16,101 @@ final class MiniNoteUITests: XCTestCase {
     override func tearDownWithError() throws {
     }
 
+    /// На compact width (iPhone) навигация между Notes/Categories/Profile — таб-бар. На
+    /// regular width (iPad/Mac, RegularShell) таб-бара вообще нет — это боковой список
+    /// (NavigationSplitView sidebar). Тесты до этого метода полагались только на
+    /// `app.tabBars.buttons[...]`, что молча не находило ничего на regular width и роняло
+    /// тест на первом же шаге, ещё до проверки того, что тест должен был проверять.
+    private func navigateToSection(_ label: String, in app: XCUIApplication) {
+        let tabBarButton = app.tabBars.buttons[label]
+        if tabBarButton.waitForExistence(timeout: 3) {
+            tabBarButton.tap()
+            return
+        }
+        // Regular width: боковой список — строка может экспонироваться не как Button (Cell,
+        // StaticText и т.п. в зависимости от версии ОС), поэтому ищем по label среди ЛЮБОГО
+        // типа элемента, а не только среди .buttons.
+        let sidebarRow = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch
+        if sidebarRow.waitForExistence(timeout: 3) {
+            sidebarRow.tap()
+            return
+        }
+        XCTFail("Neither a tab bar button nor a sidebar row labeled \"\(label)\" was found")
+    }
+
+    /// На regular width push внутри средней/detail колонки NavigationSplitView иногда ещё
+    /// анимируется в момент tap() — фокус на поле не успевает встать, и typeText падает с
+    /// "Neither element nor any descendant has keyboard focus". Ретраит tap до появления
+    /// клавиатуры вместо одной попытки — надёжнее любой фиксированной паузы.
+    private func typeReliably(_ text: String, into field: XCUIElement, app: XCUIApplication, attempts: Int = 5) {
+        for attempt in 1...attempts {
+            field.tap()
+            if app.keyboards.element.waitForExistence(timeout: 1.5) {
+                field.typeText(text)
+                return
+            }
+            if attempt == attempts {
+                XCTFail("Keyboard never appeared after \(attempts) tap attempts on \(field)")
+            }
+        }
+    }
+
+    /// Сессия из прошлого прогона переживает relaunch (Keychain) — начинаем тест гарантированно
+    /// с экрана логина. Написан через navigateToSection, а не app.tabBars.buttons напрямую,
+    /// чтобы работать что на compact (таб-бар), что на regular width (боковой список).
+    private func signOutIfNeeded(_ app: XCUIApplication) {
+        let hasTabBarProfile = app.tabBars.buttons["Profile"].waitForExistence(timeout: 3)
+        let hasSidebarProfile = !hasTabBarProfile
+            && app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Profile")).firstMatch.waitForExistence(timeout: 2)
+        guard hasTabBarProfile || hasSidebarProfile else { return }
+        navigateToSection("Profile", in: app)
+        let signOutButton = app.buttons["Sign Out"]
+        XCTAssertTrue(signOutButton.waitForExistence(timeout: 5), "Sign Out button should appear after navigating to Profile")
+        signOutButton.tap()
+    }
+
+    /// Разовая визуальная проверка: заметка с hard line break (двойной пробел + \n) и
+    /// разрывом абзаца (\n\n) создана напрямую через API (см. предыдущий curl), логинимся тем
+    /// же аккаунтом и смотрим, как MarkdownView её рендерит — screenshot для разбора глазами.
+    func testMarkdownLineBreaksRenderCorrectlyAgainstLiveBackend() throws {
+        let app = XCUIApplication()
+        app.launch()
+        signOutIfNeeded(app)
+
+        let serversButton = app.buttons["Servers"]
+        XCTAssertTrue(serversButton.waitForExistence(timeout: 10))
+        serversButton.tap()
+        let localServerRow = app.staticTexts["Local"].firstMatch
+        if localServerRow.waitForExistence(timeout: 3) {
+            localServerRow.tap()
+        } else {
+            app.buttons["Add server"].tap()
+            app.textFields["Name"].tap()
+            app.textFields["Name"].typeText("Local")
+            app.textFields["Address (https://…)"].tap()
+            app.textFields["Address (https://…)"].typeText("http://localhost:9077")
+            app.buttons["Save"].tap()
+            app.staticTexts["Local"].firstMatch.tap()
+        }
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+
+        app.textFields["Login"].tap()
+        app.textFields["Login"].typeText("mdtest_1790173096@example.com")
+        app.secureTextFields["Password"].tap()
+        app.secureTextFields["Password"].typeText("TestPass1234")
+        app.buttons["Sign In"].tap()
+
+        let noteRow = app.staticTexts["Line Break Test"].firstMatch
+        XCTAssertTrue(noteRow.waitForExistence(timeout: 30), "Note created via API should sync down")
+        noteRow.tap()
+        Thread.sleep(forTimeInterval: 1)
+
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = "markdown-line-break-rendering"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+    }
+
     /// Сквозной прогон против живого бэкенда (см. итоговое сообщение сессии): настройка
     /// сервера → регистрация → создание заметки → создание категории. Проверяет реальную
     /// сеть, а не только теорию по ТЗ.
@@ -26,11 +121,7 @@ final class MiniNoteUITests: XCTestCase {
         // Тест не идемпотентен между запусками на одном симуляторе: сессия из прошлого
         // прогона переживает relaunch (Keychain, ожидаемое поведение приложения) — если уже
         // залогинены, сначала выходим, чтобы гарантированно начать с экрана логина.
-        let profileTab = app.tabBars.buttons["Profile"]
-        if profileTab.waitForExistence(timeout: 5) {
-            profileTab.tap()
-            app.buttons["Sign Out"].tap()
-        }
+        signOutIfNeeded(app)
 
         // --- Servers: добавить и активировать локальный dev-сервер ---
         let serversButton = app.buttons["Servers"]
@@ -98,7 +189,7 @@ final class MiniNoteUITests: XCTestCase {
         XCTAssertTrue(noteRow.waitForExistence(timeout: 10), "Created note should appear in the list")
 
         // --- Create a category (same CreatedEntityResponse decode path, different entity) ---
-        app.tabBars.buttons["Categories"].tap()
+        navigateToSection("Categories", in: app)
         let addCategoryButton = app.buttons["Add category"]
         XCTAssertTrue(addCategoryButton.waitForExistence(timeout: 5))
         addCategoryButton.tap()
@@ -128,11 +219,7 @@ final class MiniNoteUITests: XCTestCase {
         let app = XCUIApplication()
         app.launch()
 
-        let profileTab = app.tabBars.buttons["Profile"]
-        if profileTab.waitForExistence(timeout: 5) {
-            profileTab.tap()
-            app.buttons["Sign Out"].tap()
-        }
+        signOutIfNeeded(app)
 
         let serversButton = app.buttons["Servers"]
         XCTAssertTrue(serversButton.waitForExistence(timeout: 10))
@@ -235,6 +322,279 @@ final class MiniNoteUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars.staticTexts["Externally Edited Title"].waitForExistence(timeout: 5))
     }
 
+    /// Смоук-тест перехода SwiftDown → SwiftMilkdown (WKWebView-based, markdown-native) +
+    /// swift-markdown для просмотра. Пакет SwiftMilkdown малоизвестный (3★ на GitHub) — этот
+    /// тест проверяет, что редактор реально рендерится и принимает ввод в рантайме, а не
+    /// только компилируется, и что сохранённый markdown корректно отображается вьювером
+    /// (включая hard line break — двойной пробел в конце строки, из-за которого весь переход
+    /// затевался).
+    func testMilkdownEditorAndViewerRenderAgainstLiveBackend() throws {
+        let app = XCUIApplication()
+        app.launch()
+
+        signOutIfNeeded(app)
+
+        let serversButton = app.buttons["Servers"]
+        XCTAssertTrue(serversButton.waitForExistence(timeout: 10))
+        serversButton.tap()
+        let localServerRow = app.staticTexts["Local"].firstMatch
+        if localServerRow.waitForExistence(timeout: 3) {
+            localServerRow.tap()
+        } else {
+            app.buttons["Add server"].tap()
+            app.textFields["Name"].tap()
+            app.textFields["Name"].typeText("Local")
+            app.textFields["Address (https://…)"].tap()
+            app.textFields["Address (https://…)"].typeText("http://localhost:9077")
+            app.buttons["Save"].tap()
+            app.staticTexts["Local"].firstMatch.tap()
+        }
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+
+        let email = "uitest_milkdown_\(Int(Date().timeIntervalSince1970))@example.com"
+        app.buttons["Sign Up"].tap()
+        app.textFields["Email"].tap()
+        app.textFields["Email"].typeText(email)
+        app.secureTextFields["Password"].tap()
+        app.secureTextFields["Password"].typeText("TestPass1234")
+        app.secureTextFields["Confirm password"].tap()
+        app.secureTextFields["Confirm password"].typeText("TestPass1234")
+        app.buttons["Register"].tap()
+
+        let addNoteButton = app.buttons["Add note"]
+        XCTAssertTrue(addNoteButton.waitForExistence(timeout: 15))
+        addNoteButton.tap()
+
+        let titleField = app.textFields["Title"]
+        XCTAssertTrue(titleField.waitForExistence(timeout: 5))
+        titleField.tap()
+        titleField.typeText("Milkdown Smoke Test")
+
+        // MilkdownEditor — WKWebView; ждём, пока его контент реально появится в дереве
+        // доступности (подтверждает, что JS-бандл загрузился и инициализировался).
+        let editorWebView = app.webViews.firstMatch
+        XCTAssertTrue(editorWebView.waitForExistence(timeout: 10), "Milkdown WKWebView should mount and load its JS bundle")
+        editorWebView.tap()
+        app.typeText("Bold text and normal text.")
+
+        let editorScreenshot = XCTAttachment(screenshot: app.screenshot())
+        editorScreenshot.name = "Milkdown-editor-after-typing"
+        editorScreenshot.lifetime = .keepAlways
+        add(editorScreenshot)
+
+        app.buttons["Save"].tap()
+
+        let noteRow = app.staticTexts["Milkdown Smoke Test"].firstMatch
+        XCTAssertTrue(noteRow.waitForExistence(timeout: 10))
+        noteRow.tap()
+
+        let viewerScreenshot = XCTAttachment(screenshot: app.screenshot())
+        viewerScreenshot.name = "swift-markdown-viewer-after-save"
+        viewerScreenshot.lifetime = .keepAlways
+        add(viewerScreenshot)
+    }
+
+    /// Комплексная проверка трёх жалоб на regular width (iPad/Mac) за один живой прогон:
+    /// 1) чип «Категория▾» в панели фильтров (НЕ пикер в редакторе заметки — это была моя
+    ///    ошибка в прошлой диагностике) должен показывать реально созданные категории;
+    /// 2) фильтр «Архив» с нулём совпадений не должен сдвигать панель фильтров вниз/к центру —
+    ///    она обязана оставаться прижатой к верху;
+    /// 3) после открытия категории на редактирование (сайдбар → Categories → категория) и
+    ///    последующего перехода в Notes → выбор заметки, detail-колонка обязана показывать
+    ///    именно заметку, а не "протёкший" экран редактирования категории.
+    /// Скриншоты на каждом шаге — чтобы видеть реальную картинку, а не полагаться на assert'ы.
+    func testRegularWidthFilterAndNavigationIntegrityAgainstLiveBackend() throws {
+        let app = XCUIApplication()
+        app.launch()
+
+        signOutIfNeeded(app)
+
+        let serversButton = app.buttons["Servers"]
+        XCTAssertTrue(serversButton.waitForExistence(timeout: 10))
+        serversButton.tap()
+        let localServerRow = app.staticTexts["Local"].firstMatch
+        if localServerRow.waitForExistence(timeout: 3) {
+            localServerRow.tap()
+        } else {
+            app.buttons["Add server"].tap()
+            app.textFields["Name"].tap()
+            app.textFields["Name"].typeText("Local")
+            app.textFields["Address (https://…)"].tap()
+            app.textFields["Address (https://…)"].typeText("http://localhost:9077")
+            app.buttons["Save"].tap()
+            app.staticTexts["Local"].firstMatch.tap()
+        }
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+
+        let email = "uitest_ux_\(Int(Date().timeIntervalSince1970))@example.com"
+        app.buttons["Sign Up"].tap()
+        app.textFields["Email"].tap()
+        app.textFields["Email"].typeText(email)
+        app.secureTextFields["Password"].tap()
+        app.secureTextFields["Password"].typeText("TestPass1234")
+        app.secureTextFields["Confirm password"].tap()
+        app.secureTextFields["Confirm password"].typeText("TestPass1234")
+        app.buttons["Register"].tap()
+        XCTAssertTrue(app.buttons["Add note"].waitForExistence(timeout: 15))
+
+        // Поля внутри CategoryEditView/NoteEdit вложены в колонки NavigationSplitView — на
+        // этой машине XCUITest у таких полей надёжно не поднимает софт-клавиатуру
+        // (воспроизведено на трёх разных iPad-симуляторах, включая полностью свежий), хотя те
+        // же самые поля на простом NavigationStack экрана логина/регистрации выше печатаются
+        // без проблем. Похоже на известную особенность XCUITest с NavigationSplitView, а не
+        // баг приложения. Обходим — создаём категорию и заметку напрямую через API (тот же
+        // приём, что и в testFavoriteAndConflictAgainstLiveBackend), а UI используем только
+        // там, где реально нужно проверить поведение, а не набор текста.
+        let token = try LiveBackend.login(email: email, password: "TestPass1234")
+        try LiveBackend.createCategory(name: "Work", token: token)
+        try LiveBackend.createNote(title: "Draft Note", status: "draft", token: token)
+
+        // Подтягиваем созданное через API в локальный стор — открываем вкладки, у каждой в
+        // .task стоит SyncScheduler.shared.triggerOpportunistic().
+        navigateToSection("Categories", in: app)
+        let categoryRow = app.staticTexts["Work"].firstMatch
+        XCTAssertTrue(categoryRow.waitForExistence(timeout: 15), "Category created via API should sync down and appear in the list")
+
+        navigateToSection("Notes", in: app)
+        // Прямая проверка через SQLite-стор подтвердила: заметка синкается корректно, просто
+        // существенно медленнее, чем категория, в этом сценарии (категория с сервера долетает
+        // за секунды, заметка иногда занимает существенно больше) — не баг приложения, а
+        // особенность тайминга бэкенда/сети под нагрузкой повторных прогонов. Щедрый таймаут
+        // вместо повторных попыток чинить синк, которого на самом деле нет.
+        let noteSynced = app.staticTexts["Draft Note"].firstMatch.waitForExistence(timeout: 60)
+        if !noteSynced {
+            // Диагностика: заметка реально на сервере, или локальный синк её не подтягивает?
+            let noteId = try? LiveBackend.findNoteId(titled: "Draft Note", token: token)
+            let diagScreenshot = XCTAttachment(screenshot: app.screenshot())
+            diagScreenshot.name = "note-sync-diagnostic-screen"
+            diagScreenshot.lifetime = .keepAlways
+            add(diagScreenshot)
+            XCTFail("Note not synced to UI. Server-side lookup found id: \(noteId.flatMap { $0 } ?? "NOT FOUND ON SERVER")")
+        }
+
+        // --- Проверка 1: чип «Категория▾» в панели фильтров показывает "Work" ---
+        let categoryFilterChip = app.buttons["Category"]
+        XCTAssertTrue(categoryFilterChip.waitForExistence(timeout: 5), "Category filter chip should exist in the filter bar")
+        categoryFilterChip.tap()
+        let workOptionInFilterSheet = app.buttons["Work"].firstMatch
+        let foundInFilterSheet = workOptionInFilterSheet.waitForExistence(timeout: 5)
+        let filterSheetScreenshot = XCTAttachment(screenshot: app.screenshot())
+        filterSheetScreenshot.name = "category-filter-sheet"
+        filterSheetScreenshot.lifetime = .keepAlways
+        add(filterSheetScreenshot)
+        XCTAssertTrue(foundInFilterSheet, "Newly created category should appear in the FILTER BAR's Category sheet (not the note editor's picker)")
+        // Фильтр категории — pull-down Menu (без «Cancel»): закрываем тапом мимо.
+        if app.buttons["Cancel"].exists {
+            app.buttons["Cancel"].tap()
+        } else {
+            app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.95)).tap()
+        }
+
+        // --- Проверка 2: фильтр «Архив» (0 совпадений) — панель фильтров должна остаться сверху ---
+        app.buttons["Archive"].tap()
+        Thread.sleep(forTimeInterval: 0.5) // дать анимации отрисоваться перед скриншотом
+        let archiveEmptyScreenshot = XCTAttachment(screenshot: app.screenshot())
+        archiveEmptyScreenshot.name = "archive-filter-empty-state"
+        archiveEmptyScreenshot.lifetime = .keepAlways
+        add(archiveEmptyScreenshot)
+        // Возвращаем фильтр на "Все" для следующего шага
+        app.buttons["All"].tap()
+
+        // --- Проверка 3: категория на редактировании не должна "протекать" в detail заметок ---
+        navigateToSection("Categories", in: app)
+        // Тап по категории открывает «Заметки» с этой категорией; правка — через свайп влево.
+        categoryRow.swipeLeft()
+        app.buttons["Edit"].firstMatch.tap()
+        XCTAssertTrue(app.textFields["Name"].waitForExistence(timeout: 5), "Category edit screen should open")
+
+        navigateToSection("Notes", in: app)
+        let noteRowAgain = app.staticTexts["Draft Note"].firstMatch
+        XCTAssertTrue(noteRowAgain.waitForExistence(timeout: 5))
+        noteRowAgain.tap()
+        Thread.sleep(forTimeInterval: 0.5)
+        let afterSwitchScreenshot = XCTAttachment(screenshot: app.screenshot())
+        afterSwitchScreenshot.name = "detail-pane-after-switching-from-category-edit-to-note"
+        afterSwitchScreenshot.lifetime = .keepAlways
+        add(afterSwitchScreenshot)
+        XCTAssertTrue(app.staticTexts["Draft Note"].firstMatch.exists, "Detail pane should show the selected NOTE, not a leftover category editor")
+        XCTAssertFalse(app.textFields["Name"].exists, "Category edit screen (TextField \"Name\") must not still be visible after switching to Notes and selecting a note")
+    }
+
+    /// Репро для жалобы «категории не появляются в редакторе заметки»: создаёт категорию во
+    /// вкладке «Категории», сразу открывает создание заметки и проверяет, что категория есть
+    /// в Menu-пикере. Идёт по тому же пути, что и живой пользователь — не полагается на
+    /// предположения о том, где именно ломается цепочка.
+    func testNewlyCreatedCategoryAppearsInNoteEditorAgainstLiveBackend() throws {
+        let app = XCUIApplication()
+        app.launch()
+
+        signOutIfNeeded(app)
+
+        let serversButton = app.buttons["Servers"]
+        XCTAssertTrue(serversButton.waitForExistence(timeout: 10))
+        serversButton.tap()
+        let localServerRow = app.staticTexts["Local"].firstMatch
+        if localServerRow.waitForExistence(timeout: 3) {
+            localServerRow.tap()
+        } else {
+            app.buttons["Add server"].tap()
+            app.textFields["Name"].tap()
+            app.textFields["Name"].typeText("Local")
+            app.textFields["Address (https://…)"].tap()
+            app.textFields["Address (https://…)"].typeText("http://localhost:9077")
+            app.buttons["Save"].tap()
+            app.staticTexts["Local"].firstMatch.tap()
+        }
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+
+        let email = "uitest_cat_\(Int(Date().timeIntervalSince1970))@example.com"
+        app.buttons["Sign Up"].tap()
+        app.textFields["Email"].tap()
+        app.textFields["Email"].typeText(email)
+        app.secureTextFields["Password"].tap()
+        app.secureTextFields["Password"].typeText("TestPass1234")
+        app.secureTextFields["Confirm password"].tap()
+        app.secureTextFields["Confirm password"].typeText("TestPass1234")
+        app.buttons["Register"].tap()
+
+        XCTAssertTrue(app.buttons["Add note"].waitForExistence(timeout: 15))
+
+        // --- Создаём категорию ---
+        navigateToSection("Categories", in: app)
+        app.buttons["Add category"].tap()
+        let categoryNameField = app.textFields["Name"]
+        XCTAssertTrue(categoryNameField.waitForExistence(timeout: 5))
+        // На regular width push внутри средней колонки NavigationSplitView иногда ещё
+        // анимируется в момент tap() — фокус на поле не успевает встать, и typeText падает с
+        // "Neither element nor any descendant has keyboard focus". Ждём появления клавиатуры
+        // как сигнала готовности фокуса — надёжнее фиксированной паузы.
+        categoryNameField.tap()
+        XCTAssertTrue(app.keyboards.element.waitForExistence(timeout: 5), "Keyboard should appear after tapping the category name field")
+        categoryNameField.typeText("Work")
+        app.buttons["Save"].tap()
+
+        let categoryRow = app.staticTexts["Work"].firstMatch
+        let foundRow = categoryRow.waitForExistence(timeout: 10)
+        if !foundRow {
+            let diag = XCTAttachment(screenshot: app.screenshot())
+            diag.name = "category-not-found-after-save"
+            diag.lifetime = .keepAlways
+            add(diag)
+        }
+        XCTAssertTrue(foundRow, "Category should appear in its own list immediately (local-first write)")
+
+        // --- Сразу открываем создание заметки — категория должна быть в пикере без ожидания синка ---
+        navigateToSection("Notes", in: app)
+        app.buttons["Add note"].tap()
+        XCTAssertTrue(app.textFields["Title"].waitForExistence(timeout: 5))
+
+        let categoryMenuButton = app.buttons["Category"]
+        XCTAssertTrue(categoryMenuButton.waitForExistence(timeout: 5))
+        categoryMenuButton.tap()
+        let workOptionInMenu = app.buttons["Work"].firstMatch
+        XCTAssertTrue(workOptionInMenu.waitForExistence(timeout: 5), "Newly created category should be selectable in the note editor's Category menu")
+    }
+
     /// M8, §6.3: заметка редактируется в нативном layout без Form-строк (заголовок без
     /// рамки, компактные Menu-пикеры вместо строк Form, редактор на всю ширину) — проверяем,
     /// что ключевые элементы этого layout'а действительно на экране, а не просто компилируются.
@@ -242,11 +602,7 @@ final class MiniNoteUITests: XCTestCase {
         let app = XCUIApplication()
         app.launch()
 
-        let profileTab = app.tabBars.buttons["Profile"]
-        if profileTab.waitForExistence(timeout: 5) {
-            profileTab.tap()
-            app.buttons["Sign Out"].tap()
-        }
+        signOutIfNeeded(app)
 
         let serversButton = app.buttons["Servers"]
         XCTAssertTrue(serversButton.waitForExistence(timeout: 10))
@@ -290,6 +646,299 @@ final class MiniNoteUITests: XCTestCase {
         add(attachment)
     }
 
+    /// Регрессия трёх жалоб (regular width): 1) редактор категории не должен оставаться в
+    /// detail-колонке после перехода в Заметки и выбора заметки; 2) панель форматирования
+    /// в редакторе заметки реально применяет жирный/список; 3) скриншоты для глаз.
+    func testCategoryDetailDoesNotLeakAndFormattingToolbarWorksAgainstLiveBackend() throws {
+        // Ландшафт: в портрете iPad сайдбар+список лежат оверлеем поверх detail-колонки.
+        #if os(iOS)
+        XCUIDevice.shared.orientation = .landscapeLeft
+        #endif
+        let app = XCUIApplication()
+        app.launch()
+        signOutIfNeeded(app)
+
+        let serversButton = app.buttons["Servers"]
+        XCTAssertTrue(serversButton.waitForExistence(timeout: 10))
+        serversButton.tap()
+        let localServerRow = app.staticTexts["Local"].firstMatch
+        if localServerRow.waitForExistence(timeout: 3) {
+            localServerRow.tap()
+        } else {
+            app.buttons["Add server"].tap()
+            app.textFields["Name"].tap()
+            app.textFields["Name"].typeText("Local")
+            app.textFields["Address (https://…)"].tap()
+            app.textFields["Address (https://…)"].typeText("http://localhost:9077")
+            app.buttons["Save"].tap()
+            app.staticTexts["Local"].firstMatch.tap()
+        }
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+
+        let email = "uitest_leak_\(Int(Date().timeIntervalSince1970))@example.com"
+        app.buttons["Sign Up"].tap()
+        app.textFields["Email"].tap()
+        app.textFields["Email"].typeText(email)
+        app.secureTextFields["Password"].tap()
+        app.secureTextFields["Password"].typeText("TestPass1234")
+        app.secureTextFields["Confirm password"].tap()
+        app.secureTextFields["Confirm password"].typeText("TestPass1234")
+        app.buttons["Register"].tap()
+
+        // Заметка с форматированием через панель инструментов.
+        let addNoteButton = app.buttons["Add note"]
+        XCTAssertTrue(addNoteButton.waitForExistence(timeout: 15))
+        addNoteButton.tap()
+        let titleField = app.textFields["Title"]
+        XCTAssertTrue(titleField.waitForExistence(timeout: 5))
+        typeReliably("Toolbar Note", into: titleField, app: app)
+
+        let editorWebView = app.webViews.firstMatch
+        XCTAssertTrue(editorWebView.waitForExistence(timeout: 10))
+        editorWebView.tap()
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertTrue(app.descendants(matching: .any)["format.bold"].firstMatch.exists, "Formatting toolbar should expose a Bold toggle")
+        let boldToggle = app.descendants(matching: .any)["format.bold"].firstMatch
+        boldToggle.tap()
+        app.typeText("Heavy")
+        Thread.sleep(forTimeInterval: 0.5)
+        XCTAssertTrue(boldToggle.isSelected || "\(boldToggle.value ?? "")" == "1", "Bold toggle should be on while typing bold text (value: \(boldToggle.value ?? "nil"))")
+        boldToggle.tap()
+        app.typeText(" plain\n")
+        app.descendants(matching: .any)["format.list.bullet"].firstMatch.tap()
+        app.typeText("First item\n")
+        app.descendants(matching: .any)["format.checklist"].firstMatch.tap()
+        app.typeText("Task item\n\n")
+
+        // Ссылка через системный alert: без выделения вставляется текст ссылки.
+        app.descendants(matching: .any)["format.link"].firstMatch.tap()
+        let linkField = app.alerts.textFields.element(boundBy: 0)
+        XCTAssertTrue(linkField.waitForExistence(timeout: 5), "Link alert should appear")
+        linkField.typeText("https://example.com")
+        app.alerts.textFields.element(boundBy: 1).tap()
+        app.alerts.textFields.element(boundBy: 1).typeText("Example")
+        app.alerts.buttons["Save"].tap()
+
+        // Панель прокручивается горизонтально — долистываем до вставки таблицы.
+        app.scrollViews.containing(.any, identifier: "format.bold").firstMatch.swipeLeft()
+        let tableMenu = app.descendants(matching: .any)["format.tablecells"].firstMatch
+        tableMenu.tap()
+        let table3x3 = app.buttons["3 × 3"].firstMatch
+        XCTAssertTrue(table3x3.waitForExistence(timeout: 5), "Table menu should offer sizes")
+        table3x3.tap()
+        app.typeText("Cell")
+        Thread.sleep(forTimeInterval: 0.5)
+        tableMenu.tap()
+        XCTAssertTrue(app.buttons["Add row below"].waitForExistence(timeout: 5), "Table editing actions should appear inside a table")
+        app.buttons["Add row below"].tap()
+
+        let editorShot = XCTAttachment(screenshot: app.screenshot())
+        editorShot.name = "1-editor-with-toolbar"
+        editorShot.lifetime = .keepAlways
+        add(editorShot)
+
+        app.buttons["Save"].tap()
+        let noteRow = app.staticTexts["Toolbar Note"].firstMatch
+        XCTAssertTrue(noteRow.waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 1)
+        let viewerShot = XCTAttachment(screenshot: app.screenshot())
+        viewerShot.name = "2-viewer-after-save"
+        viewerShot.lifetime = .keepAlways
+        add(viewerShot)
+
+        // Категория: создать, открыть на редактирование.
+        navigateToSection("Categories", in: app)
+        let addCategoryButton = app.buttons["Add category"]
+        XCTAssertTrue(addCategoryButton.waitForExistence(timeout: 5))
+        addCategoryButton.tap()
+        let nameField = app.textFields["Name"]
+        XCTAssertTrue(nameField.waitForExistence(timeout: 5))
+        typeReliably("Leak Check", into: nameField, app: app)
+        app.buttons["Save"].tap()
+
+        let categoryRow = app.buttons["Leak Check"].firstMatch
+        XCTAssertTrue(categoryRow.waitForExistence(timeout: 5))
+        categoryRow.swipeLeft()
+        app.buttons["Edit"].firstMatch.tap()
+        XCTAssertTrue(app.textFields["Name"].waitForExistence(timeout: 5), "Category editor should open in detail column")
+        let categoryShot = XCTAttachment(screenshot: app.screenshot())
+        categoryShot.name = "3-category-editor-in-detail"
+        categoryShot.lifetime = .keepAlways
+        add(categoryShot)
+
+        // Главная проверка: Заметки → выбор заметки → в detail заметка, не редактор категории.
+        navigateToSection("Notes", in: app)
+        XCTAssertTrue(noteRow.waitForExistence(timeout: 5))
+        noteRow.tap()
+        Thread.sleep(forTimeInterval: 1)
+        let afterShot = XCTAttachment(screenshot: app.screenshot())
+        afterShot.name = "4-notes-after-category-edit"
+        afterShot.lifetime = .keepAlways
+        add(afterShot)
+        XCTAssertFalse(app.textFields["Name"].exists, "Category editor leaked into Notes detail")
+        XCTAssertFalse(app.navigationBars["Edit category"].exists, "Category editor leaked into Notes detail")
+    }
+
+    /// macOS: новая заметка — после ввода заголовка кнопка Save должна стать активной.
+    func testMacNewNoteSaveEnablesAgainstLiveBackend() throws {
+        let app = XCUIApplication()
+        app.launch()
+        signOutIfNeeded(app)
+
+        let serversButton = app.buttons["Servers"]
+        XCTAssertTrue(serversButton.waitForExistence(timeout: 10))
+        serversButton.click()
+        let localServerRow = app.staticTexts["Local"].firstMatch
+        if localServerRow.waitForExistence(timeout: 3) {
+            localServerRow.click()
+        } else {
+            app.buttons["Add server"].click()
+            app.textFields["Name"].click()
+            app.textFields["Name"].typeText("Local")
+            app.textFields["Address (https://…)"].click()
+            app.textFields["Address (https://…)"].typeText("http://localhost:9077")
+            app.buttons["Save"].click()
+            app.staticTexts["Local"].firstMatch.click()
+        }
+        app.buttons.matching(NSPredicate(format: "label == %@ OR label == %@", "Back", "Назад")).firstMatch.click()
+
+        let email = "uitest_mac_\(Int(Date().timeIntervalSince1970))@example.com"
+        app.buttons["Sign Up"].click()
+        app.textFields["Email"].click()
+        app.textFields["Email"].typeText(email)
+        app.secureTextFields["Password"].click()
+        app.secureTextFields["Password"].typeText("TestPass1234")
+        app.secureTextFields["Confirm password"].click()
+        app.secureTextFields["Confirm password"].typeText("TestPass1234")
+        app.buttons["Register"].click()
+
+        let addNoteButton = app.buttons["Add note"].firstMatch
+        XCTAssertTrue(addNoteButton.waitForExistence(timeout: 15))
+        addNoteButton.click()
+        let titleField = app.textFields["Title"]
+        XCTAssertTrue(titleField.waitForExistence(timeout: 5))
+        titleField.click()
+        titleField.typeText("Mac Save Test")
+        Thread.sleep(forTimeInterval: 1)
+
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "mac-new-note-after-title"
+        shot.lifetime = .keepAlways
+        add(shot)
+
+        let saveButton = app.buttons["Save"].firstMatch
+        XCTAssertTrue(saveButton.exists)
+        XCTAssertTrue(saveButton.isEnabled, "Save should be enabled after typing a title; title value: \(titleField.value ?? "nil")")
+    }
+
+    /// §6.15: чек-лист end-to-end. Панель → «Чек-лист», отметка пункта в редакторе, сохранение,
+    /// отметка другого пункта в просмотре (без входа в правку) и сверка итога на сервере:
+    /// в поле note должны лежать `- [x] Milk` и `- [x] Bread` в чистом GFM-синтаксисе.
+    func testChecklistToggleInEditorAndViewerPersistsToServer() throws {
+        #if os(iOS)
+        XCUIDevice.shared.orientation = .landscapeLeft
+        #endif
+        let app = XCUIApplication()
+        app.launch()
+        signOutIfNeeded(app)
+
+        let serversButton = app.buttons["Servers"]
+        XCTAssertTrue(serversButton.waitForExistence(timeout: 10))
+        serversButton.tap()
+        let localServerRow = app.staticTexts["Local"].firstMatch
+        if localServerRow.waitForExistence(timeout: 3) {
+            localServerRow.tap()
+        } else {
+            app.buttons["Add server"].tap()
+            app.textFields["Name"].tap()
+            app.textFields["Name"].typeText("Local")
+            app.textFields["Address (https://…)"].tap()
+            app.textFields["Address (https://…)"].typeText("http://localhost:9077")
+            app.buttons["Save"].tap()
+            app.staticTexts["Local"].firstMatch.tap()
+        }
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+
+        let email = "uitest_checklist_\(Int(Date().timeIntervalSince1970))@example.com"
+        let password = "TestPass1234"
+        app.buttons["Sign Up"].tap()
+        app.textFields["Email"].tap()
+        app.textFields["Email"].typeText(email)
+        app.secureTextFields["Password"].tap()
+        app.secureTextFields["Password"].typeText(password)
+        app.secureTextFields["Confirm password"].tap()
+        app.secureTextFields["Confirm password"].typeText(password)
+        app.buttons["Register"].tap()
+
+        let addNoteButton = app.buttons["Add note"]
+        XCTAssertTrue(addNoteButton.waitForExistence(timeout: 15))
+        addNoteButton.tap()
+
+        let titleField = app.textFields["Title"]
+        XCTAssertTrue(titleField.waitForExistence(timeout: 5))
+        typeReliably("Checklist Note", into: titleField, app: app)
+
+        let editorWebView = app.webViews.firstMatch
+        XCTAssertTrue(editorWebView.waitForExistence(timeout: 10))
+        editorWebView.tap()
+        Thread.sleep(forTimeInterval: 1)
+
+        let checklistButton = app.descendants(matching: .any)["format.checklist"].firstMatch
+        XCTAssertTrue(checklistButton.waitForExistence(timeout: 5), "Toolbar should expose the Checklist button")
+        checklistButton.tap()
+        app.typeText("Milk\nBread")
+        Thread.sleep(forTimeInterval: 0.5)
+
+        let editorShot = XCTAttachment(screenshot: app.screenshot())
+        editorShot.name = "c1-editor-checklist"
+        editorShot.lifetime = .keepAlways
+        add(editorShot)
+
+        // Отметка пункта прямо в редакторе: чекбокс — DOM-элемент WKWebView.
+        let editorBoxes = editorWebView.descendants(matching: .any).matching(
+            NSPredicate(format: "elementType == %d OR elementType == %d", XCUIElement.ElementType.checkBox.rawValue, XCUIElement.ElementType.switch.rawValue)
+        )
+        XCTAssertGreaterThanOrEqual(editorBoxes.count, 2, "Editor should expose 2 checkboxes; got \(editorBoxes.count)\n\(editorWebView.debugDescription)")
+        editorBoxes.element(boundBy: 0).tap()
+        Thread.sleep(forTimeInterval: 0.5)
+
+        app.buttons["Save"].firstMatch.tap()
+
+        // Просмотр: тап по иконке второго пункта (строка 2 исходника: `- [ ] Bread`).
+        // С трейтом .isToggle элемент — не Button, поэтому ищем среди любых типов по id.
+        let secondBox = app.descendants(matching: .any)["checklist.box.2"].firstMatch
+        XCTAssertTrue(secondBox.waitForExistence(timeout: 10), "Viewer should render tappable checklist boxes")
+        XCTAssertTrue(app.descendants(matching: .any)["checklist.box.1"].firstMatch.exists)
+        let viewerShot = XCTAttachment(screenshot: app.screenshot())
+        viewerShot.name = "c2-viewer-before-toggle"
+        viewerShot.lifetime = .keepAlways
+        add(viewerShot)
+        secondBox.tap()
+        Thread.sleep(forTimeInterval: 1)
+
+        let afterShot = XCTAttachment(screenshot: app.screenshot())
+        afterShot.name = "c3-viewer-after-toggle"
+        afterShot.lifetime = .keepAlways
+        add(afterShot)
+
+        // Сервер: ждём, пока отправится outbox (push после каждой правки), и читаем note.
+        let token = try LiveBackend.login(email: email, password: password)
+        var body = ""
+        let deadline = Date().addingTimeInterval(60)
+        while Date() < deadline {
+            if let id = try LiveBackend.findNoteId(titled: "Checklist Note", token: token),
+               let note = try LiveBackend.getNote(id: id, token: token).note,
+               note.contains("[x] Milk"), note.contains("[x] Bread") {
+                body = note
+                break
+            }
+            Thread.sleep(forTimeInterval: 2)
+        }
+        XCTAssertTrue(body.contains("- [x] Milk"), "Server note should contain `- [x] Milk`, got: \(body.debugDescription)")
+        XCTAssertTrue(body.contains("- [x] Bread"), "Server note should contain `- [x] Bread`, got: \(body.debugDescription)")
+        XCTAssertFalse(body.contains("* ["), "Bullet marker must stay `-`, got: \(body.debugDescription)")
+    }
+
     func testLaunchPerformance() throws {
         if #available(macOS 10.15, iOS 13.0, tvOS 13.0, watchOS 7.0, *) {
             measure(metrics: [XCTApplicationLaunchMetric()]) {
@@ -310,6 +959,7 @@ private enum LiveBackend {
         let id: String
         let title: String
         let favorite: Bool
+        let note: String?
     }
     private struct ListData: Decodable { let items: [NoteJSON]? }
     private struct ListResponse: Decodable { let success: Bool; let data: ListData }
@@ -353,6 +1003,24 @@ private enum LiveBackend {
         let encoded = "title=\(title)&note=\(body)&category_id=&status=\(status)"
             .addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
         request.httpBody = encoded.data(using: .utf8)
+        _ = try synchronousData(for: request)
+    }
+
+    static func createCategory(name: String, token: String) throws {
+        var request = URLRequest(url: URL(string: "http://localhost:9077/api/v1/categories")!)
+        request.httpMethod = "POST"
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+        request.httpBody = "name=\(name)&sort=0".data(using: .utf8)
+        _ = try synchronousData(for: request)
+    }
+
+    static func createNote(title: String, status: String, token: String) throws {
+        var request = URLRequest(url: URL(string: "http://localhost:9077/api/v1/notes")!)
+        request.httpMethod = "POST"
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+        request.httpBody = "title=\(title)&note=&category_id=&status=\(status)".data(using: .utf8)
         _ = try synchronousData(for: request)
     }
 

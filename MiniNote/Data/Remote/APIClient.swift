@@ -43,6 +43,10 @@ enum APIError: Error, LocalizedError {
 actor APIClient {
     static let shared = APIClient()
 
+    /// Без явного таймаута запрос ждёт до 60 с — при недоступном сервере pull-to-refresh
+    /// выглядел бесконечной загрузкой.
+    private static let requestTimeout: TimeInterval = 15
+
     /// Отправляет form-urlencoded запрос и декодирует ответ. mfa-токен (§5.10/§6.13) для
     /// POST /users/otp идёт как обычное поле в `formBody`, не как Bearer — при таком вызове
     /// `requiresAuth` остаётся false. Для прочих эндпоинтов `requiresAuth: true` берёт
@@ -59,6 +63,7 @@ actor APIClient {
 
         var request = URLRequest(url: url)
         request.httpMethod = method
+        request.timeoutInterval = Self.requestTimeout
 
         if let formBody {
             request.addValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
@@ -95,6 +100,7 @@ actor APIClient {
 
         var request = URLRequest(url: url)
         request.httpMethod = method
+        request.timeoutInterval = Self.requestTimeout
         let boundary = "Boundary-\(UUID().uuidString)"
         request.addValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
 

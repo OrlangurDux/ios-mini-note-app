@@ -3,8 +3,8 @@
 //  MiniNote
 //
 //  §6.5: редизайн фильтров — одна прокручиваемая строка над списком заметок: «Все» + чипы
-//  статусов + чип «Категория▾» (sheet с иерархией, включая вложенные — §6.6) + отдельный
-//  чип «Избранное» справа.
+//  статусов + чип «Категория▾» (нативный Menu с иерархией, включая вложенные — §6.6) +
+//  отдельный чип «Избранное» справа.
 //
 
 import SwiftUI
@@ -16,7 +16,6 @@ struct NoteFilterBar: View {
     @Binding var categoryFilter: UUID?
     @Binding var favoritesOnly: Bool
     let categories: [Category]
-    @Binding var showingCategorySheet: Bool
 
     private var categoryFilterLabel: String {
         guard let categoryFilter else { return String(localized: "Category") }
@@ -39,8 +38,17 @@ struct NoteFilterBar: View {
                     }
                 }
 
-                Button {
-                    showingCategorySheet = true
+                // Нативный pull-down Menu — тот же паттерн, что и в NoteEdit для
+                // категории/статуса, вместо отдельного экрана-sheet для простого выбора одного
+                // значения из списка.
+                Menu {
+                    Picker("Category", selection: $categoryFilter) {
+                        Text("All").tag(UUID?.none)
+                        ForEach(CategoryTree.flattened(categories)) { node in
+                            Text(String(repeating: "  ", count: node.depth) + node.category.name)
+                                .tag(Optional(node.category.localId))
+                        }
+                    }
                 } label: {
                     HStack(spacing: 4) {
                         Text(categoryFilterLabel)
@@ -53,6 +61,7 @@ struct NoteFilterBar: View {
                     .background(categoryFilter != nil ? Color.accentColor : Color.secondary.opacity(0.15), in: Capsule())
                     .foregroundStyle(categoryFilter != nil ? .white : .primary)
                 }
+                .menuStyle(.button)
                 .buttonStyle(.plain)
 
                 Spacer(minLength: 8)
@@ -64,11 +73,6 @@ struct NoteFilterBar: View {
             .padding(.horizontal)
         }
         .padding(.vertical, 8)
-        .sheet(isPresented: $showingCategorySheet) {
-            NavigationStack {
-                CategoryFilterSheet(categories: categories, selection: $categoryFilter)
-            }
-        }
     }
 }
 
@@ -94,49 +98,5 @@ private struct FilterChip: View {
             .foregroundStyle(isSelected ? .white : .primary)
         }
         .buttonStyle(.plain)
-    }
-}
-
-private struct CategoryFilterSheet: View {
-    @Environment(\.dismiss) private var dismiss
-    let categories: [Category]
-    @Binding var selection: UUID?
-
-    var body: some View {
-        List {
-            Button {
-                selection = nil
-                dismiss()
-            } label: {
-                HStack {
-                    Text("All")
-                    Spacer()
-                    if selection == nil {
-                        Image(systemName: "checkmark")
-                    }
-                }
-            }
-            ForEach(CategoryTree.flattened(categories)) { node in
-                Button {
-                    selection = node.category.localId
-                    dismiss()
-                } label: {
-                    HStack {
-                        Text(node.category.name)
-                            .padding(.leading, CGFloat(node.depth) * 16)
-                        Spacer()
-                        if selection == node.category.localId {
-                            Image(systemName: "checkmark")
-                        }
-                    }
-                }
-            }
-        }
-        .navigationTitle("Category")
-        .toolbar {
-            ToolbarItem(placement: .cancellationAction) {
-                Button("Cancel") { dismiss() }
-            }
-        }
     }
 }

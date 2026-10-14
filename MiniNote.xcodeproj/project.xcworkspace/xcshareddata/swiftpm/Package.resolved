@@ -1,15 +1,6 @@
 {
-  "originHash" : "fd594e64ad3cf22b66d235a5cb2cb3104d0c139abf7c72ec599fa44394bc030b",
+  "originHash" : "e39e806d9cc1a5a28537053abfa3cd42f5e602f5d1dab1ab064a414ba6a926d2",
   "pins" : [
-    {
-      "identity" : "down",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/johnxnguyen/Down.git",
-      "state" : {
-        "revision" : "f34b166be1f1db4aa8f573067e901d72f2a6be57",
-        "version" : "0.11.0"
-      }
-    },
     {
       "identity" : "popupview",
       "kind" : "remoteSourceControl",
@@ -20,12 +11,21 @@
       }
     },
     {
-      "identity" : "swiftdown",
+      "identity" : "swift-cmark",
       "kind" : "remoteSourceControl",
-      "location" : "https://github.com/qeude/SwiftDown.git",
+      "location" : "https://github.com/swiftlang/swift-cmark.git",
       "state" : {
-        "revision" : "3a988bfa50ffbc55ee312749c326f8791d7f87ad",
-        "version" : "0.4.1"
+        "branch" : "gfm",
+        "revision" : "0c8947bbd58c491c54aae114aca40621cddc8357"
+      }
+    },
+    {
+      "identity" : "swift-markdown",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/swiftlang/swift-markdown.git",
+      "state" : {
+        "branch" : "main",
+        "revision" : "75e3df1d7b664ef3c96595de36c243b98599b3bc"
       }
     },
     {

@@ -17,18 +17,69 @@
 import SwiftUI
 import SwiftData
 
+/// Выбранные фильтры списка заметок переживают перезапуск (UserDefaults через @AppStorage).
+/// Тот же ключ пишет AdaptiveShell, когда тап по категории открывает «Заметки» с этой категорией.
+enum NoteFilterStore {
+    static let statusKey = "noteFilter.status"
+    static let categoryKey = "noteFilter.category"
+    static let favoritesKey = "noteFilter.favorites"
+
+    /// «Показать заметки категории»: статус сбрасывается на «Все», как и «Избранное».
+    static func show(category: Category) {
+        let defaults = UserDefaults.standard
+        defaults.set("", forKey: statusKey)
+        defaults.set(category.localId.uuidString, forKey: categoryKey)
+        defaults.set(false, forKey: favoritesKey)
+    }
+}
+
 struct NoteList: View {
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Query(filter: #Predicate<Note> { !$0.pendingDelete }, sort: \Note.updatedAt, order: .reverse)
     private var notes: [Note]
     @Query(sort: \Category.sort) private var categories: [Category]
     @State private var searchText = ""
-    @State private var isAddingNote = false
-    @State private var statusFilter: String?
-    @State private var categoryFilter: UUID?
-    @State private var favoritesOnly = false
-    @State private var showingCategoryFilterSheet = false
+    @AppStorage(NoteFilterStore.statusKey) private var storedStatus = ""
+    @AppStorage(NoteFilterStore.categoryKey) private var storedCategory = ""
+    @AppStorage(NoteFilterStore.favoritesKey) private var favoritesOnly = false
     @Binding var selection: Note?
+    /// Как показать редактор новой заметки решает вызывающая сторона (AdaptiveShell) — на
+    /// iPhone это push поверх списка, на iPad/Mac список остаётся на месте, а редактор
+    /// уходит в detail-колонку (см. AdaptiveShell.swift). Раньше список сам пушил NoteEdit
+    /// через свой собственный navigationDestination(isPresented:) — на regular width этот
+    /// пуш происходил внутри стека СПИСКА (средняя колонка), поэтому создание новой заметки
+    /// перекрывало список вместо появления в detail-колонке, а старая открытая заметка
+    /// оставалась в detail без изменений — путаный интерфейс.
+    let onAddNote: () -> Void
+    /// Правка из свайпа по строке: контейнер (AdaptiveShell) решает, push это или detail-колонка.
+    let onEditNote: (Note) -> Void
+
+    private var statusFilter: String? { storedStatus.isEmpty ? nil : storedStatus }
+
+    /// Сохранённая категория могла быть удалена — тогда фильтр считается «Все», а не пустым списком.
+    private var categoryFilter: UUID? {
+        guard let id = UUID(uuidString: storedCategory),
+              categories.contains(where: { $0.localId == id }) else { return nil }
+        return id
+    }
+
+    private var statusBinding: Binding<String?> {
+        Binding(get: { statusFilter }, set: { storedStatus = $0 ?? "" })
+    }
+
+    private var categoryBinding: Binding<UUID?> {
+        Binding(get: { categoryFilter }, set: { storedCategory = $0?.uuidString ?? "" })
+    }
+
+    private var filterBar: some View {
+        NoteFilterBar(
+            statusFilter: statusBinding,
+            categoryFilter: categoryBinding,
+            favoritesOnly: $favoritesOnly,
+            categories: categories
+        )
+    }
 
     private var filteredNotes: [Note] {
         var result = searchText.isEmpty ? notes : NotesRepository(context: modelContext).search(searchText)
@@ -60,15 +111,16 @@ struct NoteList: View {
                 )
             } else {
                 VStack(spacing: 0) {
-                    NoteFilterBar(
-                        statusFilter: $statusFilter,
-                        categoryFilter: $categoryFilter,
-                        favoritesOnly: $favoritesOnly,
-                        categories: categories,
-                        showingCategorySheet: $showingCategoryFilterSheet
-                    )
+                    filterBar
                     if filteredNotes.isEmpty {
-                        ContentUnavailableView.search
+                        // Своё пустое состояние (не .search — оно про текстовый поиск); maxHeight
+                        // держит полосу фильтров прижатой сверху.
+                        ContentUnavailableView(
+                            "No notes match these filters",
+                            systemImage: "line.3.horizontal.decrease.circle",
+                            description: Text("Try a different status, category or favorites filter.")
+                        )
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                     } else {
                         List {
                             ForEach(filteredNotes) { note in
@@ -86,6 +138,12 @@ struct NoteList: View {
                                     } label: {
                                         Label("Delete", systemImage: "trash")
                                     }
+                                    Button {
+                                        onEditNote(note)
+                                    } label: {
+                                        Label("Edit", systemImage: "pencil")
+                                    }
+                                    .tint(.accentColor)
                                 }
                                 .swipeActions(edge: .leading) {
                                     Button {
@@ -100,26 +158,38 @@ struct NoteList: View {
                                 }
                             }
                         }
+                        .refreshable {
+                            await SyncScheduler.shared.syncNow()
+                        }
                     }
                 }
             }
         }
         .searchable(text: $searchText)
         .navigationTitle("Notes")
+        #if os(iOS)
+        // Инлайн-заголовок на одной линии с кнопкой «добавить» — без пустой зоны большого заголовка.
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
         .toolbar {
+            // Только на узком экране (iPhone): там чип «Избранное» уезжает в прокрутку панели
+            // фильтров, а в тулбаре место есть. На iPad/Mac чип и так на виду.
+            if horizontalSizeClass == .compact {
+                ToolbarItem {
+                    Button {
+                        favoritesOnly.toggle()
+                    } label: {
+                        Label("Favorites", systemImage: favoritesOnly ? "star.circle.fill" : "star.circle")
+                            .foregroundStyle(favoritesOnly ? Color.yellow : Color.secondary)
+                    }
+                    .accessibilityAddTraits(favoritesOnly ? .isSelected : [])
+                }
+            }
             ToolbarItem {
-                Button {
-                    isAddingNote = true
-                } label: {
+                Button(action: onAddNote) {
                     Label("Add note", systemImage: "note.text.badge.plus")
                 }
             }
-        }
-        .navigationDestination(isPresented: $isAddingNote) {
-            NoteEdit(existingNote: nil)
-        }
-        .refreshable {
-            await NotesRepository(context: modelContext).pull()
         }
         // Раньше синк экрана полагался только на опциональные триггеры (логин/сеть/фон) и
         // ручной pull-to-refresh — если фоновый триггер тихо не сработал (см. try? в pull()),
@@ -132,7 +202,7 @@ struct NoteList: View {
         // ⌘F не сделан: программный фокус на поле .searchable (searchFocused) появился только
         // в iOS 18/macOS 15, наш baseline — iOS 17/macOS 14 (см. итоговое сообщение).
         .onReceive(NotificationCenter.default.publisher(for: .miniNoteRequestNewNote)) { _ in
-            isAddingNote = true
+            onAddNote()
         }
     }
 
@@ -185,6 +255,12 @@ private struct NoteRow: View {
             .padding(.top, 2)
         }
         .padding(.vertical, 4)
+        // Без этих двух модификаторов VStack сжимается по контенту и кликабельны только сами
+        // глифы текста/иконок — пустое пространство строки (в т.ч. справа, где список шире
+        // текста) клики игнорирует. frame растягивает hit-area на всю ширину строки,
+        // contentShape делает кликабельным весь прямоугольник, а не только непрозрачные пиксели.
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
         // Доступность (§8, M8): одна карточка — один элемент VoiceOver, а не блуждание по
         // заголовку/иконкам/бейджам по отдельности.
         .accessibilityElement(children: .combine)
@@ -194,7 +270,7 @@ private struct NoteRow: View {
 struct NoteList_Previews: PreviewProvider {
     static var previews: some View {
         NavigationStack {
-            NoteList(selection: .constant(nil))
+            NoteList(selection: .constant(nil), onAddNote: {}, onEditNote: { _ in })
         }
         .environmentObject(UserData())
     }

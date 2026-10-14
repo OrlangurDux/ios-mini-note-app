@@ -1,15 +1,12 @@
 {
   "images" : [
     {
-      "filename" : "MY_COOL_IMAGE.png",
+      "filename" : "SplashLandscapeWide.png",
       "idiom" : "universal"
     }
   ],
   "info" : {
     "author" : "xcode",
     "version" : 1
-  },
-  "properties" : {
-    "preserves-vector-representation" : true
   }
 }

@@ -1,6 +1,9 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "%lld × %lld": {
+      "shouldTranslate": false
+    },
     "%lld.": {},
     "123456": {},
     "About": {
@@ -43,12 +46,52 @@
         }
       }
     },
+    "Add column left": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавить столбец слева"
+          }
+        }
+      }
+    },
+    "Add column right": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавить столбец справа"
+          }
+        }
+      }
+    },
     "Add note": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Добавить заметку"
+          }
+        }
+      }
+    },
+    "Add row above": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавить строку выше"
+          }
+        }
+      }
+    },
+    "Add row below": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавить строку ниже"
           }
         }
       }
@@ -113,6 +156,36 @@
         }
       }
     },
+    "Body text": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обычный текст"
+          }
+        }
+      }
+    },
+    "Bold": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Жирный"
+          }
+        }
+      }
+    },
+    "Bulleted list": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Маркированный список"
+          }
+        }
+      }
+    },
     "Cancel": {
       "localizations": {
         "ru": {
@@ -163,12 +236,52 @@
         }
       }
     },
+    "Checklist": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Список задач"
+          }
+        }
+      }
+    },
+    "Choose a category from the list to edit it.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выберите категорию в списке, чтобы отредактировать её."
+          }
+        }
+      }
+    },
     "Choose a note from the list to see it here.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Выберите заметку из списка, чтобы увидеть её здесь."
+          }
+        }
+      }
+    },
+    "Clear formatting": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Очистить форматирование"
+          }
+        }
+      }
+    },
+    "Code block": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Блок кода"
           }
         }
       }
@@ -243,12 +356,72 @@
         }
       }
     },
+    "Decrease indent": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Уменьшить отступ"
+          }
+        }
+      }
+    },
     "Delete": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Удалить"
+          }
+        }
+      }
+    },
+    "Delete column": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить столбец"
+          }
+        }
+      }
+    },
+    "Delete row": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить строку"
+          }
+        }
+      }
+    },
+    "Delete table": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить таблицу"
+          }
+        }
+      }
+    },
+    "Description": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Описание"
+          }
+        }
+      }
+    },
+    "Divider": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Разделитель"
           }
         }
       }
@@ -445,6 +618,36 @@
         }
       }
     },
+    "Heading %lld": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заголовок %lld"
+          }
+        }
+      }
+    },
+    "Image": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Изображение"
+          }
+        }
+      }
+    },
+    "Image address (https://…)": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Адрес изображения (https://…)"
+          }
+        }
+      }
+    },
     "Incorrect code": {
       "localizations": {
         "ru": {
@@ -455,12 +658,62 @@
         }
       }
     },
+    "Increase indent": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Увеличить отступ"
+          }
+        }
+      }
+    },
+    "Inline code": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Код в строке"
+          }
+        }
+      }
+    },
+    "Insert": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вставить"
+          }
+        }
+      }
+    },
+    "Insert table": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вставить таблицу"
+          }
+        }
+      }
+    },
     "Invalid credentials": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Неверные учётные данные"
+          }
+        }
+      }
+    },
+    "Italic": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Курсив"
           }
         }
       }
@@ -491,6 +744,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Последний вход:"
+          }
+        }
+      }
+    },
+    "Line break": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перенос строки"
+          }
+        }
+      }
+    },
+    "Link": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ссылка"
+          }
+        }
+      }
+    },
+    "Link text": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Текст ссылки"
           }
         }
       }
@@ -586,6 +869,16 @@
         }
       }
     },
+    "No notes match these filters": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ни одна заметка не подходит под фильтры"
+          }
+        }
+      }
+    },
     "No notes yet": {
       "localizations": {
         "ru": {
@@ -606,12 +899,32 @@
         }
       }
     },
+    "Not done": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не выполнено"
+          }
+        }
+      }
+    },
     "Notes": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Заметки"
+          }
+        }
+      }
+    },
+    "Numbered list": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нумерованный список"
           }
         }
       }
@@ -686,6 +999,26 @@
         }
       }
     },
+    "Quote": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Цитата"
+          }
+        }
+      }
+    },
+    "Redo": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Повторить"
+          }
+        }
+      }
+    },
     "Register": {
       "localizations": {
         "ru": {
@@ -702,6 +1035,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Регистрация не удалась"
+          }
+        }
+      }
+    },
+    "Remove link": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить ссылку"
           }
         }
       }
@@ -752,6 +1095,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Безопасность"
+          }
+        }
+      }
+    },
+    "Select a category": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выберите категорию"
           }
         }
       }
@@ -896,12 +1249,32 @@
         }
       }
     },
+    "Strikethrough": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зачёркнутый"
+          }
+        }
+      }
+    },
     "Sync conflict": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Конфликт синхронизации"
+          }
+        }
+      }
+    },
+    "Table": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Таблица"
           }
         }
       }
@@ -922,6 +1295,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Нажмите кнопку добавления, чтобы создать первую заметку."
+          }
+        }
+      }
+    },
+    "Text style": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Стиль текста"
           }
         }
       }
@@ -976,6 +1359,16 @@
         }
       }
     },
+    "Try a different status, category or favorites filter.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Попробуйте другой статус, категорию или фильтр избранного."
+          }
+        }
+      }
+    },
     "Two-factor authentication": {
       "localizations": {
         "ru": {
@@ -1003,6 +1396,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Вход с двухфакторной аутентификацией пока не поддерживается в этой сборке"
+          }
+        }
+      }
+    },
+    "Undo": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отменить"
           }
         }
       }

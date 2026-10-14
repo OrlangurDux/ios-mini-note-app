@@ -6,64 +6,95 @@
 //  blockquote, инлайн bold/italic/code/ссылки. AttributedString(markdown:) Apple поддерживает
 //  только инлайн-разметку, без блочных элементов — этого недостаточно самого по себе.
 //
-//  Изначально здесь стоял swift-markdown (полноценное CommonMark-дерево), но он тянет
-//  swift-cmark, чьи C-символы (cmark_chunk, cmark_parser, ...) конфликтуют один в один с
-//  cmark, который вендорит Down — а Down нужен SwiftDown (WYSIWYG-редактор, остаётся в M6
-//  по плану). Собрать оба в одном таргете нельзя ("redefinition of cmark_parser" и т.п.,
-//  проверено сборкой). Решение: свой лёгкий построчный блочный парсер на чистом Swift без
-//  единой C-зависимости + нативный AttributedString(markdown:) для инлайнов внутри блока —
-//  того самого API, которого по ТЗ "недостаточно" только для БЛОЧНОЙ разметки.
+//  swift-markdown даёт настоящее CommonMark-дерево для блочной структуры. Инлайны когда-то
+//  сериализовались обратно в markdown-текст через Markup.format() и парсились нативным
+//  AttributedString(markdown:) — округление через текст оказалось ненадёжным: hard line break
+//  (LineBreak-узел от двух пробелов в конце строки) при реформатировании не превращался в то,
+//  что AttributedString(markdown:) опознаёт как перенос, и просто схлопывался в пробел
+//  (эмпирически подтверждено на живом бэкенде). Теперь инлайн-дерево обходится напрямую и
+//  собирается в AttributedString вручную — LineBreak даёт буквальный "\n" в результате, без
+//  посредника, которому нужно верить на слово. WYSIWYG-редактор (MilkdownEditor, см.
+//  NoteEdit.swift) — на WKWebView, без единой C-библиотеки, поэтому больше нет конфликта
+//  символов cmark/Down, который раньше вынуждал держать здесь самодельный построчный парсер
+//  вместо swift-markdown.
 //
 
 import SwiftUI
+import Markdown
 
 struct MarkdownView: View {
     let markdown: String
 
     var body: some View {
-        let blocks = MarkdownBlockParser.parse(markdown)
+        let document = Document(parsing: markdown)
         VStack(alignment: .leading, spacing: 10) {
-            ForEach(Array(blocks.enumerated()), id: \.offset) { _, block in
-                BlockView(block: block)
+            ForEach(Array(document.children.enumerated()), id: \.offset) { _, child in
+                BlockView(markup: child)
             }
         }
     }
 }
 
 private struct BlockView: View {
-    let block: MarkdownBlock
+    let markup: any Markup
 
     var body: some View {
-        switch block {
-        case .heading(let level, let text):
-            Text(InlineMarkdown.attributedString(text))
-                .font(headingFont(level: level))
-        case .paragraph(let text):
-            Text(InlineMarkdown.attributedString(text))
-        case .unorderedListItem(let text):
-            HStack(alignment: .top, spacing: 6) {
-                Text("•").foregroundStyle(.secondary)
-                Text(InlineMarkdown.attributedString(text))
+        switch markup {
+        case let heading as Heading:
+            SwiftUI.Text(InlineMarkdown.attributedString(of: heading))
+                .font(headingFont(level: heading.level))
+        case let paragraph as Paragraph:
+            ParagraphView(paragraph: paragraph)
+        case let list as UnorderedList:
+            VStack(alignment: .leading, spacing: 6) {
+                ForEach(Array(list.listItems.enumerated()), id: \.offset) { _, item in
+                    HStack(alignment: .top, spacing: 6) {
+                        if let checkbox = item.checkbox {
+                            ChecklistBox(item: item, checkbox: checkbox)
+                        } else {
+                            SwiftUI.Text("•").foregroundStyle(.secondary)
+                        }
+                        ListItemContentView(item: item)
+                    }
+                }
             }
-        case .orderedListItem(let index, let text):
-            HStack(alignment: .top, spacing: 6) {
-                Text("\(index).").foregroundStyle(.secondary)
-                Text(InlineMarkdown.attributedString(text))
+        case let list as OrderedList:
+            VStack(alignment: .leading, spacing: 6) {
+                ForEach(Array(list.listItems.enumerated()), id: \.offset) { offset, item in
+                    HStack(alignment: .top, spacing: 6) {
+                        // Нумерованный пункт с чекбоксом: чекбокс вместо номера (§6.15).
+                        if let checkbox = item.checkbox {
+                            ChecklistBox(item: item, checkbox: checkbox)
+                        } else {
+                            SwiftUI.Text("\(Int(list.startIndex) + offset).").foregroundStyle(.secondary)
+                        }
+                        ListItemContentView(item: item)
+                    }
+                }
             }
-        case .blockQuote(let text):
+        case let quote as BlockQuote:
             HStack(alignment: .top, spacing: 8) {
                 Rectangle().fill(.secondary).frame(width: 3)
-                Text(InlineMarkdown.attributedString(text))
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(Array(quote.children.enumerated()), id: \.offset) { _, child in
+                        BlockView(markup: child)
+                    }
+                }
             }
             .foregroundStyle(.secondary)
-        case .codeBlock(let code):
-            Text(code)
+        case let code as CodeBlock:
+            SwiftUI.Text(code.code)
                 .font(.system(.body, design: .monospaced))
                 .padding(10)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(.quaternary, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-        case .thematicBreak:
+        case is ThematicBreak:
             Divider()
+        case let table as Markdown.Table:
+            TableView(table: table)
+        default:
+            // HTML-блоки и т.п. — показываем как есть, а не молча теряем содержимое.
+            SwiftUI.Text(markup.format())
         }
     }
 
@@ -77,156 +108,243 @@ private struct BlockView: View {
     }
 }
 
-/// Инлайн-разметка (bold/italic/code/ссылки) внутри одного блока — целиком нативный парсер
-/// Apple, без сторонних библиотек.
+/// Абзац. Картинки (`![alt](url)`) SwiftUI.Text внутри строки показать не может, поэтому абзац
+/// с картинками режется на отрезки: текст между картинками — Text, каждая картинка — отдельный
+/// блок AsyncImage. Абзац без картинок — один Text, как раньше.
+private struct ParagraphView: View {
+    let paragraph: Paragraph
+
+    private enum Segment {
+        case text(AttributedString)
+        case image(source: String, alt: String)
+    }
+
+    private var segments: [Segment] {
+        var result: [Segment] = []
+        var pending = AttributedString()
+        for child in paragraph.children {
+            if let image = child as? Markdown.Image {
+                if !pending.characters.isEmpty { result.append(.text(pending)) }
+                pending = AttributedString()
+                result.append(.image(source: image.source ?? "", alt: image.plainText))
+            } else {
+                pending += InlineMarkdown.attributedString(forInline: child)
+            }
+        }
+        if !pending.characters.isEmpty || result.isEmpty { result.append(.text(pending)) }
+        return result
+    }
+
+    var body: some View {
+        let segments = segments
+        if segments.count == 1, case .text(let text) = segments[0] {
+            SwiftUI.Text(text)
+        } else {
+            VStack(alignment: .leading, spacing: 8) {
+                ForEach(Array(segments.enumerated()), id: \.offset) { _, segment in
+                    switch segment {
+                    case .text(let text):
+                        SwiftUI.Text(text)
+                    case .image(let source, let alt):
+                        MarkdownImage(source: source, alt: alt)
+                    }
+                }
+            }
+        }
+    }
+}
+
+private struct MarkdownImage: View {
+    let source: String
+    let alt: String
+
+    var body: some View {
+        AsyncImage(url: URL(string: source)) { phase in
+            switch phase {
+            case .success(let image):
+                image
+                    .resizable()
+                    .scaledToFit()
+                    .frame(maxHeight: 320)
+                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            case .failure:
+                Label(alt.isEmpty ? source : alt, systemImage: "photo")
+                    .foregroundStyle(.secondary)
+            default:
+                ProgressView()
+                    .frame(maxWidth: .infinity, minHeight: 80)
+            }
+        }
+        .accessibilityLabel(alt.isEmpty ? String(localized: "Image") : alt)
+    }
+}
+
+/// GFM-таблица: нативный Grid, заголовок жирным, выравнивание колонок из разметки
+/// (`:---`, `:---:`, `---:`); широкие таблицы прокручиваются горизонтально.
+private struct TableView: View {
+    let table: Markdown.Table
+
+    var body: some View {
+        let alignments = table.columnAlignments
+        ScrollView(.horizontal, showsIndicators: false) {
+            Grid(alignment: .leading, horizontalSpacing: 0, verticalSpacing: 0) {
+                GridRow {
+                    ForEach(Array(table.head.cells.enumerated()), id: \.offset) { column, cell in
+                        cellView(cell, alignment: alignments, column: column)
+                            .font(.body.bold())
+                            .background(.quaternary)
+                    }
+                }
+                ForEach(Array(table.body.rows.enumerated()), id: \.offset) { _, row in
+                    Divider()
+                    GridRow {
+                        ForEach(Array(row.cells.enumerated()), id: \.offset) { column, cell in
+                            cellView(cell, alignment: alignments, column: column)
+                        }
+                    }
+                }
+            }
+            .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).stroke(.quaternary))
+            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+        }
+    }
+
+    private func cellView(_ cell: Markdown.Table.Cell, alignment: [Markdown.Table.ColumnAlignment?], column: Int) -> some View {
+        let columnAlignment = column < alignment.count ? alignment[column] : nil
+        let horizontal: HorizontalAlignment = switch columnAlignment {
+        case .center: .center
+        case .right: .trailing
+        default: .leading
+        }
+        return SwiftUI.Text(InlineMarkdown.attributedString(of: cell).trimmingNewlines())
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .frame(minWidth: 60, maxWidth: .infinity, alignment: Alignment(horizontal: horizontal, vertical: .center))
+            .gridColumnAlignment(horizontal)
+    }
+}
+
+/// Чекбокс пункта чек-листа (§6.15): нативная иконка-кнопка. Тап — только по иконке, чтобы не
+/// мешать выделению текста пункта. Номер строки исходника берётся из SourceRange пункта.
+private struct ChecklistBox: View {
+    let item: ListItem
+    let checkbox: Checkbox
+
+    @Environment(\.checklistToggle) private var toggle
+
+    private var isChecked: Bool { checkbox == .checked }
+
+    var body: some View {
+        let image = Image(systemName: isChecked ? "checkmark.square.fill" : "square")
+            .foregroundStyle(isChecked ? Color.accentColor : .secondary)
+            .frame(minWidth: 24, minHeight: 24)
+            .contentShape(Rectangle())
+
+        if let toggle, let line = item.range?.lowerBound.line {
+            Button { toggle(line) } label: { image }
+                .buttonStyle(.plain)
+                .accessibilityLabel(isChecked ? "Done" : "Not done")
+                .accessibilityAddTraits(.isToggle)
+                .accessibilityIdentifier("checklist.box.\(line)")
+        } else {
+            image
+                .accessibilityLabel(isChecked ? "Done" : "Not done")
+        }
+    }
+}
+
+/// Содержимое элемента списка — обычно один Paragraph, но по CommonMark может быть несколько
+/// блоков (вложенный список, несколько абзацев в "рыхлом" списке) — рендерим их все как блоки.
+/// Отмеченный пункт чек-листа: свой текст зачёркнут и приглушён, вложенные списки — нет
+/// (у них свои пункты и своё состояние).
+private struct ListItemContentView: View {
+    let item: ListItem
+
+    private var isDone: Bool { item.checkbox == .checked }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            ForEach(Array(item.children.enumerated()), id: \.offset) { _, child in
+                let isNestedList = child is UnorderedList || child is OrderedList
+                BlockView(markup: child)
+                    .strikethrough(isDone && !isNestedList)
+                    .foregroundStyle(isDone && !isNestedList ? .secondary : .primary)
+            }
+        }
+    }
+}
+
+/// Инлайн-содержимое блока (bold/italic/code/ссылки/переносы строк) собирается в
+/// AttributedString прямым обходом дерева swift-markdown — LineBreak/SoftBreak дают буквальный
+/// "\n"/" " в результате напрямую, без риска, что промежуточная сериализация через
+/// Markup.format() и повторный парсинг нативным AttributedString(markdown:) потеряет сигнал
+/// (именно так терялся hard line break — эмпирически подтверждено на живом бэкенде).
 private enum InlineMarkdown {
-    static func attributedString(_ text: String) -> AttributedString {
-        (try? AttributedString(
-            markdown: text,
-            options: AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
-        )) ?? AttributedString(text)
+    static func attributedString(of container: any Markup) -> AttributedString {
+        var result = AttributedString()
+        for child in container.children {
+            result += attributedString(forInlineNode: child)
+        }
+        return result
+    }
+
+    static func attributedString(forInline markup: any Markup) -> AttributedString {
+        attributedString(forInlineNode: markup)
+    }
+
+    private static func attributedString(forInlineNode markup: any Markup) -> AttributedString {
+        switch markup {
+        case let text as Markdown.Text:
+            return AttributedString(text.string)
+        case is LineBreak:
+            return AttributedString("\n")
+        case is SoftBreak:
+            return AttributedString(" ")
+        case let code as InlineCode:
+            var attr = AttributedString(code.code)
+            attr.font = .system(.body, design: .monospaced)
+            return attr
+        case let emphasis as Emphasis:
+            var attr = attributedString(of: emphasis)
+            attr.inlinePresentationIntent = .emphasized
+            return attr
+        case let strong as Strong:
+            var attr = attributedString(of: strong)
+            attr.inlinePresentationIntent = .stronglyEmphasized
+            return attr
+        case let strikethrough as Strikethrough:
+            var attr = attributedString(of: strikethrough)
+            attr.strikethroughStyle = .single
+            return attr
+        case let link as Markdown.Link:
+            var attr = attributedString(of: link)
+            if let destination = link.destination, let url = URL(string: destination) {
+                attr.link = url
+            }
+            return attr
+        case let html as InlineHTML where html.rawHTML.range(of: #"^<br\s*/?>$"#, options: [.regularExpression, .caseInsensitive]) != nil:
+            // Milkdown сохраняет перенос внутри ячейки таблицы (и пустую ячейку) как <br />.
+            return AttributedString("\n")
+        case let image as Markdown.Image:
+            // Картинка внутри ячейки таблицы/заголовка — там AsyncImage не встроить, даём подпись.
+            return AttributedString(image.plainText.isEmpty ? (image.source ?? "") : image.plainText)
+        default:
+            // Неизвестный инлайн-узел (например, InlineHTML) — показываем как есть, а не теряем.
+            return AttributedString(markup.format())
+        }
     }
 }
 
-enum MarkdownBlock {
-    case heading(level: Int, text: String)
-    case paragraph(text: String)
-    case unorderedListItem(text: String)
-    case orderedListItem(index: Int, text: String)
-    case blockQuote(text: String)
-    case codeBlock(code: String)
-    case thematicBreak
-}
-
-enum MarkdownBlockParser {
-    static func parse(_ markdown: String) -> [MarkdownBlock] {
-        var blocks: [MarkdownBlock] = []
-        let lines = markdown.components(separatedBy: "\n")
-        var i = 0
-        // CommonMark: строка, заканчивающаяся двумя и более пробелами (или "\"), внутри
-        // абзаца — принудительный перенос строки ("\n" в результате), а не обычный "мягкий"
-        // перенос (схлопывается в один пробел). Надо смотреть на СЫРУЮ строку до trimming —
-        // иначе сигнал (пробелы) стирается раньше, чем до него доходит очередь.
-        var paragraphLines: [(text: String, hardBreakAfter: Bool)] = []
-
-        func flushParagraph() {
-            guard !paragraphLines.isEmpty else { return }
-            var text = ""
-            for (index, line) in paragraphLines.enumerated() {
-                text += line.text
-                if index < paragraphLines.count - 1 {
-                    text += line.hardBreakAfter ? "\n" : " "
-                }
-            }
-            blocks.append(.paragraph(text: text))
-            paragraphLines.removeAll()
+private extension AttributedString {
+    /// Без переводов строк по краям — пустая ячейка из Milkdown приходит как одиночный <br />.
+    func trimmingNewlines() -> AttributedString {
+        var result = self
+        while let first = result.characters.first, first.isNewline {
+            result.removeSubrange(result.startIndex..<result.index(afterCharacter: result.startIndex))
         }
-
-        while i < lines.count {
-            let raw = lines[i]
-            let trimmed = raw.trimmingCharacters(in: .whitespaces)
-
-            if trimmed.isEmpty {
-                flushParagraph()
-                i += 1
-                continue
-            }
-
-            if trimmed.hasPrefix("```") {
-                flushParagraph()
-                var codeLines: [String] = []
-                i += 1
-                while i < lines.count, !lines[i].trimmingCharacters(in: .whitespaces).hasPrefix("```") {
-                    codeLines.append(lines[i])
-                    i += 1
-                }
-                i += 1 // skip closing fence, if any
-                blocks.append(.codeBlock(code: codeLines.joined(separator: "\n")))
-                continue
-            }
-
-            if let heading = headingPrefix(trimmed) {
-                flushParagraph()
-                blocks.append(.heading(level: heading.level, text: heading.text))
-                i += 1
-                continue
-            }
-
-            if isThematicBreak(trimmed) {
-                flushParagraph()
-                blocks.append(.thematicBreak)
-                i += 1
-                continue
-            }
-
-            if trimmed.hasPrefix(">") {
-                flushParagraph()
-                var quoteLines: [String] = []
-                while i < lines.count, lines[i].trimmingCharacters(in: .whitespaces).hasPrefix(">") {
-                    var content = lines[i].trimmingCharacters(in: .whitespaces)
-                    content.removeFirst()
-                    quoteLines.append(content.trimmingCharacters(in: .whitespaces))
-                    i += 1
-                }
-                blocks.append(.blockQuote(text: quoteLines.joined(separator: " ")))
-                continue
-            }
-
-            if let text = unorderedListItemText(trimmed) {
-                flushParagraph()
-                blocks.append(.unorderedListItem(text: text))
-                i += 1
-                continue
-            }
-
-            if let item = orderedListItemText(trimmed) {
-                flushParagraph()
-                blocks.append(.orderedListItem(index: item.index, text: item.text))
-                i += 1
-                continue
-            }
-
-            // Пробелы — по СЫРОЙ строке (raw), backslash — по уже обрезанной (trimmed), чтобы
-            // не путать хвостовой пробел перед "\" с обычным висящим пробелом строки.
-            let hardBreak = raw.hasSuffix("  ") || trimmed.hasSuffix("\\")
-            let content = (hardBreak && trimmed.hasSuffix("\\")) ? String(trimmed.dropLast()) : trimmed
-            paragraphLines.append((text: content, hardBreakAfter: hardBreak))
-            i += 1
+        while let last = result.characters.last, last.isNewline {
+            result.removeSubrange(result.index(beforeCharacter: result.endIndex)..<result.endIndex)
         }
-
-        flushParagraph()
-        return blocks
-    }
-
-    private static func headingPrefix(_ line: String) -> (level: Int, text: String)? {
-        var level = 0
-        var rest = Substring(line)
-        while rest.first == "#", level < 6 {
-            level += 1
-            rest.removeFirst()
-        }
-        guard level > 0, rest.first == " " else { return nil }
-        return (level, rest.trimmingCharacters(in: .whitespaces))
-    }
-
-    private static func isThematicBreak(_ line: String) -> Bool {
-        let stripped = line.replacingOccurrences(of: " ", with: "")
-        guard stripped.count >= 3 else { return false }
-        return stripped.allSatisfy { $0 == "-" } || stripped.allSatisfy { $0 == "*" } || stripped.allSatisfy { $0 == "_" }
-    }
-
-    private static func unorderedListItemText(_ line: String) -> String? {
-        for marker in ["- ", "* ", "+ "] where line.hasPrefix(marker) {
-            return String(line.dropFirst(marker.count))
-        }
-        return nil
-    }
-
-    private static func orderedListItemText(_ line: String) -> (index: Int, text: String)? {
-        guard let dotIndex = line.firstIndex(of: "."),
-              let number = Int(line[line.startIndex..<dotIndex]) else { return nil }
-        let rest = line[line.index(after: dotIndex)...]
-        guard rest.first == " " else { return nil }
-        return (number, String(rest.dropFirst()).trimmingCharacters(in: .whitespaces))
+        return result
     }
 }

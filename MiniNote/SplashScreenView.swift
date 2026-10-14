@@ -21,10 +21,15 @@ struct SplashScreenView: View {
                 ContentView()
                     .environmentObject(UserData())
             } else {
-                Image("SplashScreen")
-                    .resizable()
-                    .aspectRatio(contentMode: .fit)
-                    .frame(width: 300, height: 200)
+                GeometryReader { proxy in
+                    Image(Self.splashImageName(for: proxy.size))
+                        .resizable()
+                        .aspectRatio(contentMode: .fill)
+                        .frame(width: proxy.size.width, height: proxy.size.height)
+                        .clipped()
+                }
+                .ignoresSafeArea()
+                .accessibilityLabel("MiniNote")
             }
         }
         .onAppear {
@@ -32,6 +37,23 @@ struct SplashScreenView: View {
                 self.isActive = true
             }
         }
+    }
+
+    /// Сплэш из MiniNoteAppPack/Splash — четыре варианта одной центрированной композиции
+    /// в разных пропорциях. Берём тот, чьи пропорции ближе всего к окну/экрану, и заполняем
+    /// им всю площадь (.fill) — обрезка по краям минимальна и задевает только облака фона.
+    private static let splashVariants: [(name: String, aspect: CGFloat)] = [
+        ("SplashPortraitTall", 852.0 / 1846.0),
+        ("SplashPortrait", 941.0 / 1672.0),
+        ("SplashLandscape", 1586.0 / 992.0),
+        ("SplashLandscapeWide", 1846.0 / 852.0)
+    ]
+
+    private static func splashImageName(for size: CGSize) -> String {
+        guard size.width > 0, size.height > 0 else { return "SplashPortrait" }
+        let aspect = size.width / size.height
+        // Сравниваем в логарифмической шкале: 2:1 и 1:2 одинаково далеки от квадрата.
+        return splashVariants.min { abs(log($0.aspect / aspect)) < abs(log($1.aspect / aspect)) }!.name
     }
 }
 

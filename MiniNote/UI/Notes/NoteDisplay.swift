@@ -8,12 +8,47 @@
 //
 
 import Foundation
+import Markdown
 
+/// Одна строка текста для превью в списке: только видимый текст, без разметки. Раньше —
+/// регулярка по `**`/`#`/`-`, которая не знала о ссылках (`[текст](url)`), чек-листах
+/// (`[ ]`), таблицах и `<br />` — теперь тот же разбор swift-markdown, что и в MarkdownView.
 func markdownPreviewText(from markdown: String) -> String {
-    var text = markdown
-    text = text.replacingOccurrences(of: #"(\*\*|__|\*|`|>\s?|#+\s?|^-\s|\d+\.\s)"#, with: "", options: .regularExpression)
-    text = text.replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)
-    return text.trimmingCharacters(in: .whitespacesAndNewlines)
+    var collector = PlainTextCollector()
+    collector.visit(Document(parsing: markdown))
+    return collector.text
+        .replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)
+        .trimmingCharacters(in: .whitespacesAndNewlines)
+}
+
+private struct PlainTextCollector: MarkupWalker {
+    var text = ""
+
+    mutating func visitText(_ text: Markdown.Text) { self.text += text.string }
+    mutating func visitInlineCode(_ inlineCode: InlineCode) { text += inlineCode.code }
+    mutating func visitCodeBlock(_ codeBlock: CodeBlock) { text += " " + codeBlock.code + " " }
+    mutating func visitSoftBreak(_ softBreak: SoftBreak) { text += " " }
+    mutating func visitLineBreak(_ lineBreak: LineBreak) { text += " " }
+    mutating func visitInlineHTML(_ inlineHTML: InlineHTML) { text += " " }
+    mutating func visitHTMLBlock(_ html: HTMLBlock) { text += " " }
+    mutating func visitImage(_ image: Markdown.Image) { text += image.plainText }
+
+    // §6.15: пункты чек-листа в однострочном превью — ☐/☑, а не сырые [ ]/[x].
+    mutating func visitListItem(_ listItem: ListItem) {
+        switch listItem.checkbox {
+        case .checked: text += "☑ "
+        case .unchecked: text += "☐ "
+        case nil: break
+        }
+        descendInto(listItem)
+        text += " "
+    }
+
+    // Границы блоков/ячеек — пробел, иначе соседние абзацы и ячейки слипаются в одно слово.
+    mutating func defaultVisit(_ markup: any Markup) {
+        descendInto(markup)
+        if markup is BlockMarkup || markup is Markdown.Table.Cell { text += " " }
+    }
 }
 
 func statusDisplayName(_ raw: String) -> String {

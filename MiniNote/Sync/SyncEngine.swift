@@ -17,16 +17,28 @@ final class SyncEngine {
     static let shared = SyncEngine()
     private init() {}
 
-    private var isRunning = false
+    private var currentCycle: Task<Void, Never>?
     private let notesRemote = NotesRemoteSource()
     private let categoriesRemote = CategoriesRemoteSource()
 
-    /// §7.2: гейтинг по токену — истёкший токен завершает синк как no-op, не как ошибку.
+    /// Один цикл за раз: повторный вызов (экран, сеть, pull-to-refresh) дожидается уже идущего
+    /// цикла, а не стартует второй — иначе два параллельных pull() вставляют дубли заметок.
+    /// Возврат — когда цикл действительно завершён, поэтому на нём можно держать .refreshable.
     func runFullCycle(context: ModelContext, userData: UserData?) async {
-        guard !isRunning else { return }
-        isRunning = true
-        defer { isRunning = false }
+        if let currentCycle {
+            await currentCycle.value
+            return
+        }
+        let cycle = Task { @MainActor in
+            await self.performCycle(context: context, userData: userData)
+        }
+        currentCycle = cycle
+        await cycle.value
+        currentCycle = nil
+    }
 
+    /// §7.2: гейтинг по токену — истёкший токен завершает синк как no-op, не как ошибку.
+    private func performCycle(context: ModelContext, userData: UserData?) async {
         guard TokenGate.isValid() else {
             if userData?.isLogin == true {
                 userData?.sessionExpired = true
