@@ -32,6 +32,7 @@ struct NoteEdit: View {
     // синхронизироваться на момент открытия экрана (гонка на свежем логине), разовый снимок
     // остаётся пустым навсегда — с @Query список сам подтянется, как только категории придут.
     @Query(sort: \Category.sort) private var categories: [Category]
+    @State private var isSuggestionDismissed = false
 
     private let statusOptions: [Status] = [
         Status(name: "public"),
@@ -96,6 +97,18 @@ struct NoteEdit: View {
                 #endif
             })
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+            if let query = openLinkQuery, !linkSuggestions.isEmpty, !isSuggestionDismissed {
+                LinkSuggestionBar(titles: linkSuggestions) { title in
+                    commander.perform(.wikiLink(title: title, removeBefore: query.removeBefore, removeAfter: query.removeAfter))
+                } onDismiss: {
+                    isSuggestionDismissed = true
+                }
+            }
+        }
+        // Подсказка снова доступна, как только курсор вышел из ссылки.
+        .onChange(of: openLinkQuery == nil) { _, closed in
+            if closed { isSuggestionDismissed = false }
         }
         .onAppear {
             if let existingNote {
@@ -128,7 +141,26 @@ struct NoteEdit: View {
         }
     }
 
+    /// §6.19: незавершённая ссылка у курсора (по тексту слева/справа от него).
+    private var openLinkQuery: NoteLinks.OpenQuery? {
+        NoteLinks.openQuery(before: commander.state.caretBefore, after: commander.state.caretAfter)
+    }
+
+    private var linkSuggestions: [String] {
+        guard let query = openLinkQuery else { return [] }
+        // Выборка только пока набрана «[[» (а не @Query на весь экран правки).
+        let descriptor = FetchDescriptor<Note>(
+            predicate: #Predicate { !$0.pendingDelete },
+            sortBy: [SortDescriptor(\.updatedAt, order: .reverse)]
+        )
+        let notes = (try? modelContext.fetch(descriptor)) ?? []
+        let snapshots = notes.map { NoteLinks.Snapshot(id: $0.localId, title: $0.title, text: "") }
+        return NoteLinks.suggestions(query: query.query, notes: snapshots, excluding: existingNote?.localId)
+    }
+
     private func save() {
+        // §6.19: редактор экранирует «[[» → «\[\[»; без снятия экранирования ссылки не сработают.
+        noteBody = NoteLinks.unescapeBrackets(noteBody)
         let repository = NotesRepository(context: modelContext)
         let savedNote: Note
         if let existingNote {
@@ -146,6 +178,44 @@ struct NoteEdit: View {
         } else {
             dismiss()
         }
+    }
+}
+
+/// §6.19: подсказка названий заметок над клавиатурой, пока в тексте набрана незакрытая «[[».
+private struct LinkSuggestionBar: View {
+    let titles: [String]
+    let onPick: (String) -> Void
+    let onDismiss: () -> Void
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Divider()
+            HStack(spacing: 4) {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(titles, id: \.self) { title in
+                            Button(title) { onPick(title) }
+                                .buttonStyle(.bordered)
+                                .controlSize(.small)
+                                .lineLimit(1)
+                        }
+                    }
+                    .padding(.horizontal)
+                    .padding(.vertical, 6)
+                }
+                Button {
+                    onDismiss()
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(.secondary)
+                        .frame(minWidth: 32, minHeight: 32)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Close")
+            }
+            .background(.bar)
+        }
+        .accessibilityIdentifier("linkSuggestions")
     }
 }
 

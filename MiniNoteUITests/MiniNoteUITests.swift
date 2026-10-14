@@ -779,6 +779,121 @@ final class MiniNoteUITests: XCTestCase {
         XCTAssertFalse(app.navigationBars["Edit category"].exists, "Category editor leaked into Notes detail")
     }
 
+    /// §6.19: ссылки `[[…]]` — переход по тапу и возврат, блок «Упоминания», подсказка в
+    /// редакторе, сохранение без экранирования скобок на сервере.
+    func testNoteLinksMentionsAndSuggestionsAgainstLiveBackend() throws {
+        #if os(iOS)
+        XCUIDevice.shared.orientation = .landscapeLeft
+        #endif
+        let app = XCUIApplication()
+        app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        signOutIfNeeded(app)
+
+        let serversButton = app.buttons["Servers"]
+        XCTAssertTrue(serversButton.waitForExistence(timeout: 10))
+        serversButton.tap()
+        XCTAssertTrue(app.buttons["Add server"].waitForExistence(timeout: 10))
+        // Debug-сервер по умолчанию — уже локальный; явный выбор не нужен, но «Local» из прежних
+        // прогонов может быть добавлен вручную — выбираем любой из них, если есть.
+        let localServerRow = app.staticTexts["Local"].firstMatch
+        if localServerRow.waitForExistence(timeout: 2) { localServerRow.tap() }
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+
+        // Ввод пароля в симуляторе на этой машине иногда искажается (регистрация проходит, а
+        // логин тем же паролем по API — нет), поэтому проверяем учётку и при неудаче повторяем.
+        let password = "TestPass1234"
+        var email = ""
+        var token = ""
+        for attempt in 1...3 {
+            email = "uitest_links_\(Int(Date().timeIntervalSince1970))_\(attempt)@example.com"
+            app.buttons["Sign Up"].tap()
+            app.textFields["Email"].tap()
+            app.textFields["Email"].typeText(email)
+            app.secureTextFields["Password"].tap()
+            app.secureTextFields["Password"].typeText(password)
+            app.secureTextFields["Confirm password"].tap()
+            app.secureTextFields["Confirm password"].typeText(password)
+            app.buttons["Register"].tap()
+            XCTAssertTrue(app.buttons["Add note"].waitForExistence(timeout: 15))
+            if let value = try? LiveBackend.login(email: email, password: password) {
+                token = value
+                break
+            }
+            signOutIfNeeded(app)
+        }
+        XCTAssertFalse(token.isEmpty, "Could not register a usable account through the UI")
+
+        // Заметки создаём через API (ввод в колонках NavigationSplitView на этой машине ненадёжен).
+        try LiveBackend.createNote(title: "Beta", status: "draft", token: token)
+        try LiveBackend.createNote(title: "Alpha", status: "draft", token: token)
+        let alphaId = try XCTUnwrap(try LiveBackend.findNoteId(titled: "Alpha", token: token))
+        let betaId = try XCTUnwrap(try LiveBackend.findNoteId(titled: "Beta", token: token))
+        try LiveBackend.updateNote(id: alphaId, title: "Alpha", body: "See [[Beta]] and [[Missing]] and `[[Beta]]`", status: "draft", token: token)
+        try LiveBackend.updateNote(id: betaId, title: "Beta", body: "plain body", status: "draft", token: token)
+
+        let syncButton = app.buttons["notes.sync"]
+        if syncButton.waitForExistence(timeout: 5) { syncButton.tap() }
+        let alphaRow = app.staticTexts["Alpha"].firstMatch
+        XCTAssertTrue(alphaRow.waitForExistence(timeout: 20), "Alpha should sync into the list")
+        alphaRow.tap()
+
+        // Тап по ссылке открывает Beta; в Beta виден блок «Упоминания (1)».
+        // Ссылка внутри SwiftUI.Text не экспонируется отдельным элементом — тапаем по месту
+        // слова «Beta» в строке «See Beta and Missing and [[Beta]]» (≈ 18% ширины).
+        let linkText = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "See Beta and Missing")).firstMatch
+        XCTAssertTrue(linkText.waitForExistence(timeout: 10), "[[Beta]] should render with its visible text, got none")
+        XCTAssertFalse(linkText.label.contains("[[Missing]]"), "[[Missing]] should render with brackets stripped")
+        let before = XCTAttachment(screenshot: app.screenshot())
+        before.name = "l1-alpha-with-links"
+        before.lifetime = .keepAlways
+        add(before)
+        linkText.coordinate(withNormalizedOffset: CGVector(dx: 0.18, dy: 0.5)).tap()
+        XCTAssertTrue(app.staticTexts["plain body"].waitForExistence(timeout: 10), "Beta should open on link tap")
+        XCTAssertTrue(app.staticTexts["Mentions (1)"].waitForExistence(timeout: 10), "Beta should list Alpha as a mention")
+        let mention = app.descendants(matching: .any)["mention.Alpha"].firstMatch
+        XCTAssertTrue(mention.exists)
+        mention.tap()
+        XCTAssertTrue(app.navigationBars["Alpha"].waitForExistence(timeout: 10), "Mention tap should push Alpha; bars: \(app.navigationBars.allElementsBoundByIndex.map(\.identifier))")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "See Beta")).firstMatch.waitForExistence(timeout: 10), "Mention tap should open Alpha again")
+
+        // Редактор: «[[Be» открывает подсказку, выбор вставляет «Beta]]».
+        // В стеке три экрана (Alpha → Beta → Alpha) — верхний «Edit» последний в иерархии.
+        let editButtons = app.buttons.matching(identifier: "Edit").allElementsBoundByIndex
+        XCTAssertFalse(editButtons.isEmpty, "Edit button should exist")
+        editButtons.last?.tap()
+        XCTAssertTrue(app.textFields["Title"].waitForExistence(timeout: 10))
+        XCTAssertEqual(app.textFields["Title"].value as? String, "Alpha", "Top-of-stack note (Alpha) should be edited; bars: \(app.navigationBars.allElementsBoundByIndex.map(\.identifier)); edit frames: \(editButtons.map { "\($0.frame)" })")
+        let editor = app.webViews.firstMatch
+        XCTAssertTrue(editor.waitForExistence(timeout: 10))
+        editor.tap()
+        Thread.sleep(forTimeInterval: 1)
+        app.typeText(" [[Be")
+        let strip = app.descendants(matching: .any)["linkSuggestions"].firstMatch
+        XCTAssertTrue(strip.waitForExistence(timeout: 10), "Typing [[ should open the suggestion bar")
+        let pick = strip.buttons["Beta"].firstMatch
+        XCTAssertTrue(pick.exists, "Beta should be suggested")
+        let suggestionShot = XCTAttachment(screenshot: app.screenshot())
+        suggestionShot.name = "l2-suggestions"
+        suggestionShot.lifetime = .keepAlways
+        add(suggestionShot)
+        pick.tap()
+        Thread.sleep(forTimeInterval: 0.5)
+        app.buttons["Save"].firstMatch.tap()
+
+        var body = ""
+        let deadline = Date().addingTimeInterval(60)
+        while Date() < deadline {
+            if let note = try LiveBackend.getNote(id: alphaId, token: token).note, note.contains("[[Beta]] ") || note.hasSuffix("[[Beta]]") {
+                body = note
+                if note.components(separatedBy: "[[Beta]]").count >= 4 { break }
+            }
+            Thread.sleep(forTimeInterval: 2)
+        }
+        XCTAssertFalse(body.contains("\\["), "Brackets must be unescaped before saving: \(body.debugDescription)")
+        XCTAssertGreaterThanOrEqual(body.components(separatedBy: "[[Beta]]").count - 1, 3, "Original link, code span and the inserted link: \(body.debugDescription)")
+    }
+
     /// macOS: новая заметка — после ввода заголовка кнопка Save должна стать активной.
     func testMacNewNoteSaveEnablesAgainstLiveBackend() throws {
         let app = XCUIApplication()

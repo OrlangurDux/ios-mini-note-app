@@ -13,11 +13,14 @@ import Foundation
 import SwiftData
 
 @MainActor
-final class SyncEngine {
+final class SyncEngine: ObservableObject {
     static let shared = SyncEngine()
     private init() {}
 
     private var currentCycle: Task<Void, Never>?
+    /// §6.4: состояние для индикатора ручной синхронизации берётся отсюда, а не из локального
+    /// флага экрана — иначе индикатор расходился бы с реальностью после автоматического синка.
+    @Published private(set) var isSyncing = false
     private let notesRemote = NotesRemoteSource()
     private let categoriesRemote = CategoriesRemoteSource()
 
@@ -33,8 +36,10 @@ final class SyncEngine {
             await self.performCycle(context: context, userData: userData)
         }
         currentCycle = cycle
+        isSyncing = true
         await cycle.value
         currentCycle = nil
+        isSyncing = false
     }
 
     /// §7.2: гейтинг по токену — истёкший токен завершает синк как no-op, не как ошибку.

@@ -54,6 +54,7 @@
 		96414AEA89A64C8EA871B9CC /* ActiveServerHolder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BB74E76A4DCB5302FBEA23C /* ActiveServerHolder.swift */; };
 		9A484E529125E8FA2404124E /* NoteDisplay.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC1F44D2A82CFC6C09138299 /* NoteDisplay.swift */; };
 		05B9B4441A791FD792E706BE /* Checklist.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6515D53A14639D1555DD5F51 /* Checklist.swift */; };
+		882F2A9F8371483DB98C3CBF /* NoteLinks.swift in Sources */ = {isa = PBXBuildFile; fileRef = C20E14BC9BF14667984D8404 /* NoteLinks.swift */; };
 		A4794443B5BF299B4585FDC1 /* AuthRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2834A0F852FBBB40A374A2D /* AuthRepository.swift */; };
 		A7674066ADAF8ED5E3B153BF /* NoteEdit.swift in Sources */ = {isa = PBXBuildFile; fileRef = 920F423CA10251D784A7116C /* NoteEdit.swift */; };
 		B1724EC1A4CB4A27F88D654C /* TokenGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EEA493D862F5F57C2802129 /* TokenGate.swift */; };
@@ -62,6 +63,7 @@
 		BC5C4E8CAB2DAB7FE7CD6733 /* QRCodeGenerator.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE684DC78A3632888B51B0FF /* QRCodeGenerator.swift */; };
 		C0E66B4BE17149B9A988E866 /* OutboxMergeRulesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F864C52BBA57409FA9A66FBE /* OutboxMergeRulesTests.swift */; };
 		21749A38905281B693DCCD92 /* ChecklistTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEBE03067322E3E8DA31141C /* ChecklistTests.swift */; };
+		B4A2A35FE6C44102BE65275E /* NoteLinksTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75B59267D0614DBEADDB5127 /* NoteLinksTests.swift */; };
 		380ECE653C744BE9BF2951D7 /* PullIntegrityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE33C744C1314863BB8D3B19 /* PullIntegrityTests.swift */; };
 		9CD7EA4BB50343E7AE81D411 /* RestoreTokenTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DFA70309E74A4C6DA2CA9E4F /* RestoreTokenTests.swift */; };
 		18CD0913B2A748CFAD287BEA /* AccountDeletionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 227D7431FE344CE58476877A /* AccountDeletionTests.swift */; };
@@ -149,6 +151,7 @@
 		A6BE43A084488CE347DB3168 /* AdaptiveShell.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AdaptiveShell.swift; path = MiniNote/UI/Shared/AdaptiveShell.swift; sourceTree = SOURCE_ROOT; };
 		AC1F44D2A82CFC6C09138299 /* NoteDisplay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = NoteDisplay.swift; path = MiniNote/UI/Notes/NoteDisplay.swift; sourceTree = SOURCE_ROOT; };
 		6515D53A14639D1555DD5F51 /* Checklist.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Checklist.swift; path = MiniNote/UI/Notes/Checklist.swift; sourceTree = SOURCE_ROOT; };
+		C20E14BC9BF14667984D8404 /* NoteLinks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = NoteLinks.swift; path = MiniNote/UI/Notes/NoteLinks.swift; sourceTree = SOURCE_ROOT; };
 		AF5E4A1CB61DE09AC2794CE0 /* CategoriesRemoteSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = CategoriesRemoteSource.swift; path = MiniNote/Data/Remote/CategoriesRemoteSource.swift; sourceTree = SOURCE_ROOT; };
 		AFA473C5CF6845FB829C6D3E /* APIClientRequestBuildingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIClientRequestBuildingTests.swift; sourceTree = "<group>"; };
 		B42645F08D05FD16CBB5724B /* NotesRemoteSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = NotesRemoteSource.swift; path = MiniNote/Data/Remote/NotesRemoteSource.swift; sourceTree = SOURCE_ROOT; };
@@ -164,6 +167,7 @@
 		F7734BF8950453F0868C367A /* KeychainStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = KeychainStore.swift; path = MiniNote/Data/Local/KeychainStore.swift; sourceTree = SOURCE_ROOT; };
 		F864C52BBA57409FA9A66FBE /* OutboxMergeRulesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OutboxMergeRulesTests.swift; sourceTree = "<group>"; };
 		FEBE03067322E3E8DA31141C /* ChecklistTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChecklistTests.swift; sourceTree = "<group>"; };
+		75B59267D0614DBEADDB5127 /* NoteLinksTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NoteLinksTests.swift; sourceTree = "<group>"; };
 		DE33C744C1314863BB8D3B19 /* PullIntegrityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PullIntegrityTests.swift; sourceTree = "<group>"; };
 		DFA70309E74A4C6DA2CA9E4F /* RestoreTokenTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RestoreTokenTests.swift; sourceTree = "<group>"; };
 		227D7431FE344CE58476877A /* AccountDeletionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountDeletionTests.swift; sourceTree = "<group>"; };
@@ -263,6 +267,7 @@
 				511E480429D0E0560022DEBC /* MiniNoteTests.swift */,
 				F864C52BBA57409FA9A66FBE /* OutboxMergeRulesTests.swift */,
 				FEBE03067322E3E8DA31141C /* ChecklistTests.swift */,
+				75B59267D0614DBEADDB5127 /* NoteLinksTests.swift */,
 				DE33C744C1314863BB8D3B19 /* PullIntegrityTests.swift */,
 				DFA70309E74A4C6DA2CA9E4F /* RestoreTokenTests.swift */,
 				227D7431FE344CE58476877A /* AccountDeletionTests.swift */,
@@ -343,6 +348,7 @@
 				15D6469B9C1D26BA9E93EC34 /* NoteDetailView.swift */,
 				AC1F44D2A82CFC6C09138299 /* NoteDisplay.swift */,
 				6515D53A14639D1555DD5F51 /* Checklist.swift */,
+				C20E14BC9BF14667984D8404 /* NoteLinks.swift */,
 				8CF54AFEAC0226E9432F1D6D /* MarkdownView.swift */,
 			);
 			path = Notes;
@@ -567,6 +573,7 @@
 				77434BEAA48A902D0F10D619 /* NoteDetailView.swift in Sources */,
 				9A484E529125E8FA2404124E /* NoteDisplay.swift in Sources */,
 				05B9B4441A791FD792E706BE /* Checklist.swift in Sources */,
+				882F2A9F8371483DB98C3CBF /* NoteLinks.swift in Sources */,
 				1E4B44E8A5C78A026E056268 /* CategoryEditView.swift in Sources */,
 				92384EA7B92302FB10B6117D /* CategoryListView.swift in Sources */,
 				268D4AD8964E0224D9F7D31C /* NotesRepository.swift in Sources */,
@@ -602,6 +609,7 @@
 				511E480529D0E0560022DEBC /* MiniNoteTests.swift in Sources */,
 				C0E66B4BE17149B9A988E866 /* OutboxMergeRulesTests.swift in Sources */,
 				21749A38905281B693DCCD92 /* ChecklistTests.swift in Sources */,
+				B4A2A35FE6C44102BE65275E /* NoteLinksTests.swift in Sources */,
 				380ECE653C744BE9BF2951D7 /* PullIntegrityTests.swift in Sources */,
 				9CD7EA4BB50343E7AE81D411 /* RestoreTokenTests.swift in Sources */,
 				18CD0913B2A748CFAD287BEA /* AccountDeletionTests.swift in Sources */,

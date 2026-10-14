@@ -41,6 +41,8 @@ public enum MilkdownCommand: Sendable, Equatable {
   case deleteColumn
   case deleteTable
   case clearFormatting
+  /// §6.19: заменяет набранное «[[запрос» (и стоящие следом «]]») на «[[Название]]».
+  case wikiLink(title: String, removeBefore: Int, removeAfter: Int)
   case undo
   case redo
 
@@ -73,6 +75,7 @@ public enum MilkdownCommand: Sendable, Equatable {
     case .deleteColumn: "deleteColumn"
     case .deleteTable: "deleteTable"
     case .clearFormatting: "clearFormatting"
+    case .wikiLink: "wikiLink"
     case .undo: "undo"
     case .redo: "redo"
     }
@@ -87,6 +90,8 @@ public enum MilkdownCommand: Sendable, Equatable {
     case .heading(let level): return min(max(level, 1), 6)
     case .image(let src, let alt): return ["src": src, "alt": alt]
     case .table(let rows, let columns): return ["rows": rows, "cols": columns]
+    case .wikiLink(let title, let removeBefore, let removeAfter):
+      return ["title": title, "removeBefore": removeBefore, "removeAfter": removeAfter]
     default: return nil
     }
   }
@@ -113,6 +118,9 @@ public struct MilkdownFormatState: Equatable, Sendable, Decodable {
   public var canOutdent = false
   public var canUndo = false
   public var canRedo = false
+  /// Текст блока слева от курсора и два символа справа — по ним приложение определяет «[[…».
+  public var caretBefore = ""
+  public var caretAfter = ""
 
   public init() {}
 }

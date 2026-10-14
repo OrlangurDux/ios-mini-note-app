@@ -20,6 +20,7 @@ import SwiftData
 struct NoteList: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @ObservedObject private var syncEngine = SyncEngine.shared
     @Query(filter: #Predicate<Note> { !$0.pendingDelete }, sort: \Note.updatedAt, order: .reverse)
     private var notes: [Note]
     @Query(sort: \Category.sort) private var categories: [Category]
@@ -169,6 +170,21 @@ struct NoteList: View {
                     .accessibilityAddTraits(favoritesOnly ? .isSelected : [])
                 }
             }
+            // §6.4: ручная синхронизация; пока цикл идёт — компактный индикатор вместо кнопки.
+            ToolbarItem {
+                if syncEngine.isSyncing {
+                    ProgressView()
+                        .controlSize(.small)
+                        .accessibilityLabel("Syncing")
+                } else {
+                    Button {
+                        Task { await SyncScheduler.shared.syncNow() }
+                    } label: {
+                        Label("Sync", systemImage: "arrow.triangle.2.circlepath")
+                    }
+                    .accessibilityIdentifier("notes.sync")
+                }
+            }
             ToolbarItem {
                 Button(action: onAddNote) {
                     Label("Add note", systemImage: "note.text.badge.plus")
@@ -185,6 +201,9 @@ struct NoteList: View {
         // Mac: меню-команда ⌘N (§6.12, M5) — мост от Commands сцены к текущему экрану.
         // ⌘F не сделан: программный фокус на поле .searchable (searchFocused) появился только
         // в iOS 18/macOS 15, наш baseline — iOS 17/macOS 14 (см. итоговое сообщение).
+        .onReceive(NotificationCenter.default.publisher(for: .miniNoteRequestSync)) { _ in
+            Task { await SyncScheduler.shared.syncNow() }
+        }
         .onReceive(NotificationCenter.default.publisher(for: .miniNoteRequestNewNote)) { _ in
             onAddNote()
         }

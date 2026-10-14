@@ -23,5 +23,7 @@ enum AppDataReset {
         }
         try? context.save()
         NoteFilterStore.reset()
+        // §6.19: кэш разбора ссылок принадлежит стёртому пользователю.
+        Task { await NoteLinkIndexer.shared.reset() }
     }
 }

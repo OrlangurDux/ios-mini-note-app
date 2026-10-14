@@ -63,6 +63,13 @@ const cases = [
   ['- [ ] a\n\n```\n- [ ] example\n```', '- [ ] a\n\n```\n- [ ] example\n```'],
   ['- plain\n- [ ] task', '- plain\n- [ ] task'],
   ['- [ ] **bold** and [link](https://example.com)', '- [ ] **bold** and [link](https://example.com)'],
+  // §6.19: Milkdown экранирует «[[» → «\[\[» (закрывающие скобки остаются). Это ожидаемо:
+  // защиту снимает Swift перед сохранением (NoteLinks.unescapeBrackets, покрыто юнит-тестами).
+  // Здесь фиксируем форму, на которую рассчитан unescape, — смена поведения Milkdown заметна.
+  ['See [[Note B]] now', 'See \\[\\[Note B]] now'],
+  ['See [[Note B|alias]] now', 'See \\[\\[Note B|alias]] now'],
+  ['- [[A]] and [[B]]', '- \\[\\[A]] and \\[\\[B]]'],
+  ['`[[code]]` and [[real]]', '`[[code]]` and \\[\\[real]]'],
 ]
 
 let failed = 0

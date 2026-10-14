@@ -62,12 +62,31 @@ private struct CompactShell: View {
     @State private var editingNote: Note?
     @State private var selectedCategory: Category?
     @State private var isCreatingCategory = false
+    /// §6.19: переходы по ссылкам и упоминаниям — path стека «Заметок».
+    @State private var linkPath = NavigationPath()
 
     var body: some View {
         TabView(selection: $selection) {
             ForEach(ShellSection.allCases) { section in
-                NavigationStack {
-                    content(for: section)
+                Group {
+                    if section == .notes {
+                        NavigationStack(path: $linkPath) {
+                            content(for: section)
+                                .navigationDestination(for: UUID.self) { id in
+                                    // Окружение задаём и у пункта назначения: из внешнего
+                                    // .environment оно в pushed-экран не попадает, и переход
+                                    // по упоминанию из открытой по ссылке заметки молчал.
+                                    LinkedNoteView(id: id)
+                                        .environment(\.openNoteLink, { linkPath.append($0) })
+                                }
+                                .navigationDestination(for: EditNoteRoute.self) { EditNoteDestination(id: $0.id) }
+                        }
+                        .environment(\.openNoteLink, { linkPath.append($0) })
+                    } else {
+                        NavigationStack {
+                            content(for: section)
+                        }
+                    }
                 }
                 .tabItem {
                     Label(section.title, systemImage: section.systemImage)
@@ -135,6 +154,9 @@ private struct RegularShell: View {
     /// «Категории» — при переходе в «Заметки» detailContent физически перестаёт его строить.
     @State private var selectedCategory: Category?
     @State private var isCreatingCategory = false
+    /// §6.19: история переходов по ссылкам в detail-колонке (правая панель не участвует в
+    /// навигации). Открытие заметки из списка обнуляет её; «Назад» снимает верхний элемент.
+    @State private var linkPath = NavigationPath()
 
     var body: some View {
         NavigationSplitView(columnVisibility: $columnVisibility) {
@@ -161,9 +183,15 @@ private struct RegularShell: View {
             // §6.12: фиксированная ширина колонки списка заметок, аналог 360pt на Android.
             .navigationSplitViewColumnWidth(min: 280, ideal: 360, max: 600)
         } detail: {
-            NavigationStack {
+            NavigationStack(path: $linkPath) {
                 detailContent
+                    .navigationDestination(for: UUID.self) { id in
+                        LinkedNoteView(id: id)
+                            .environment(\.openNoteLink, { linkPath.append($0) })
+                    }
+                    .navigationDestination(for: EditNoteRoute.self) { EditNoteDestination(id: $0.id) }
             }
+            .environment(\.openNoteLink, { linkPath.append($0) })
             // Та же защита для detail-колонки: NoteDetailView пушит NoteEdit через
             // NavigationLink внутри ЭТОГО стека — без сброса по смене заметки/раздела открытая
             // на редактировании ЗАМЕТКА (не только категория) могла бы точно так же "протечь"
@@ -190,6 +218,9 @@ private struct RegularShell: View {
             if newValue != editingNote {
                 editingNote = nil
             }
+        }
+        .onChange(of: detailResetKey) { _, _ in
+            linkPath = NavigationPath()
         }
         .onChange(of: selection) { _, newValue in
             // Уход из раздела «Категории» закрывает открытый редактор категории целиком —

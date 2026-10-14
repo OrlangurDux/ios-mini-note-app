@@ -37,11 +37,12 @@ struct MarkdownView: View {
 
 private struct BlockView: View {
     let markup: any Markup
+    @Environment(\.noteLinkResolver) private var resolver
 
     var body: some View {
         switch markup {
         case let heading as Heading:
-            SwiftUI.Text(InlineMarkdown.attributedString(of: heading))
+            SwiftUI.Text(InlineMarkdown.attributedString(of: heading, resolver: resolver))
                 .font(headingFont(level: heading.level))
         case let paragraph as Paragraph:
             ParagraphView(paragraph: paragraph)
@@ -113,6 +114,7 @@ private struct BlockView: View {
 /// блок AsyncImage. Абзац без картинок — один Text, как раньше.
 private struct ParagraphView: View {
     let paragraph: Paragraph
+    @Environment(\.noteLinkResolver) private var resolver
 
     private enum Segment {
         case text(AttributedString)
@@ -128,7 +130,7 @@ private struct ParagraphView: View {
                 pending = AttributedString()
                 result.append(.image(source: image.source ?? "", alt: image.plainText))
             } else {
-                pending += InlineMarkdown.attributedString(forInline: child)
+                pending += InlineMarkdown.attributedString(forInline: child, resolver: resolver)
             }
         }
         if !pending.characters.isEmpty || result.isEmpty { result.append(.text(pending)) }
@@ -182,6 +184,7 @@ private struct MarkdownImage: View {
 /// GFM-таблица: нативный Grid, заголовок жирным, выравнивание колонок из разметки
 /// (`:---`, `:---:`, `---:`); широкие таблицы прокручиваются горизонтально.
 private struct TableView: View {
+    @Environment(\.noteLinkResolver) private var resolver
     let table: Markdown.Table
 
     var body: some View {
@@ -216,7 +219,7 @@ private struct TableView: View {
         case .right: .trailing
         default: .leading
         }
-        return SwiftUI.Text(InlineMarkdown.attributedString(of: cell).trimmingNewlines())
+        return SwiftUI.Text(InlineMarkdown.attributedString(of: cell, resolver: resolver).trimmingNewlines())
             .padding(.horizontal, 10)
             .padding(.vertical, 6)
             .frame(minWidth: 60, maxWidth: .infinity, alignment: Alignment(horizontal: horizontal, vertical: .center))
@@ -280,22 +283,65 @@ private struct ListItemContentView: View {
 /// Markup.format() и повторный парсинг нативным AttributedString(markdown:) потеряет сигнал
 /// (именно так терялся hard line break — эмпирически подтверждено на живом бэкенде).
 private enum InlineMarkdown {
-    static func attributedString(of container: any Markup) -> AttributedString {
+    static func attributedString(of container: any Markup, resolver: NoteLinkResolver? = nil, insideLink: Bool = false) -> AttributedString {
         var result = AttributedString()
-        for child in container.children {
-            result += attributedString(forInlineNode: child)
+        // Соседние Text-узлы склеиваем: cmark может отдать «[[Название]]» кусками, а ссылку
+        // [[…]] нужно искать в цельной строке.
+        var pendingText = ""
+        func flushText() {
+            guard !pendingText.isEmpty else { return }
+            result += textWithNoteLinks(pendingText, resolver: insideLink ? nil : resolver)
+            pendingText = ""
         }
+        for child in container.children {
+            if let text = child as? Markdown.Text {
+                pendingText += text.string
+            } else {
+                flushText()
+                result += attributedString(forInlineNode: child, resolver: resolver, insideLink: insideLink)
+            }
+        }
+        flushText()
         return result
     }
 
-    static func attributedString(forInline markup: any Markup) -> AttributedString {
-        attributedString(forInlineNode: markup)
+    static func attributedString(forInline markup: any Markup, resolver: NoteLinkResolver? = nil) -> AttributedString {
+        attributedString(forInlineNode: markup, resolver: resolver, insideLink: false)
     }
 
-    private static func attributedString(forInlineNode markup: any Markup) -> AttributedString {
+    /// §6.19: `[[Название]]` / `[[Название|алиас]]` в обычном тексте. Ссылка на существующую
+    /// заметку — кликабельный фрагмент с внутренним URL (mininote://note/<id>), на себя — просто
+    /// выделенный текст, на несуществующую — приглушённый, без ссылки.
+    private static func textWithNoteLinks(_ text: String, resolver: NoteLinkResolver?) -> AttributedString {
+        guard let resolver else { return AttributedString(text) }
+        let found = NoteLinks.links(inPlainText: text)
+        guard !found.isEmpty else { return AttributedString(text) }
+        let ns = text as NSString
+        var result = AttributedString()
+        var location = 0
+        for link in found {
+            result += AttributedString(ns.substring(with: NSRange(location: location, length: link.range.location - location)))
+            var piece = AttributedString(link.displayText)
+            if let id = resolver.id(forTitle: link.title) {
+                if id != resolver.currentId {
+                    piece.link = NoteLinks.url(for: id)
+                } else {
+                    piece.foregroundColor = .accentColor
+                }
+            } else {
+                piece.foregroundColor = .secondary
+            }
+            result += piece
+            location = link.range.location + link.range.length
+        }
+        result += AttributedString(ns.substring(from: location))
+        return result
+    }
+
+    private static func attributedString(forInlineNode markup: any Markup, resolver: NoteLinkResolver?, insideLink: Bool) -> AttributedString {
         switch markup {
         case let text as Markdown.Text:
-            return AttributedString(text.string)
+            return textWithNoteLinks(text.string, resolver: insideLink ? nil : resolver)
         case is LineBreak:
             return AttributedString("\n")
         case is SoftBreak:
@@ -305,19 +351,20 @@ private enum InlineMarkdown {
             attr.font = .system(.body, design: .monospaced)
             return attr
         case let emphasis as Emphasis:
-            var attr = attributedString(of: emphasis)
+            var attr = attributedString(of: emphasis, resolver: resolver, insideLink: insideLink)
             attr.inlinePresentationIntent = .emphasized
             return attr
         case let strong as Strong:
-            var attr = attributedString(of: strong)
+            var attr = attributedString(of: strong, resolver: resolver, insideLink: insideLink)
             attr.inlinePresentationIntent = .stronglyEmphasized
             return attr
         case let strikethrough as Strikethrough:
-            var attr = attributedString(of: strikethrough)
+            var attr = attributedString(of: strikethrough, resolver: resolver, insideLink: insideLink)
             attr.strikethroughStyle = .single
             return attr
         case let link as Markdown.Link:
-            var attr = attributedString(of: link)
+            // Внутри явной markdown-ссылки [[…]] не разбираем.
+            var attr = attributedString(of: link, resolver: resolver, insideLink: true)
             if let destination = link.destination, let url = URL(string: destination) {
                 attr.link = url
             }

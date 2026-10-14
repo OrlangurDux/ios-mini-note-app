@@ -14,6 +14,7 @@ import SwiftUI
 
 extension Notification.Name {
     static let miniNoteRequestNewNote = Notification.Name("miniNoteRequestNewNote")
+    static let miniNoteRequestSync = Notification.Name("miniNoteRequestSync")
 }
 
 struct MiniNoteCommands: Commands {
@@ -23,6 +24,13 @@ struct MiniNoteCommands: Commands {
                 NotificationCenter.default.post(name: .miniNoteRequestNewNote, object: nil)
             }
             .keyboardShortcut("n", modifiers: .command)
+        }
+        // §6.4: ручная синхронизация — пункт меню и ⌘R.
+        CommandGroup(after: .toolbar) {
+            Button("Sync Now") {
+                NotificationCenter.default.post(name: .miniNoteRequestSync, object: nil)
+            }
+            .keyboardShortcut("r", modifiers: .command)
         }
     }
 }

@@ -67,6 +67,10 @@ export interface FormatState {
   canOutdent: boolean
   canUndo: boolean
   canRedo: boolean
+  /** §6.19: текст блока слева от курсора (до 120 символов) — Swift ищет в нём незакрытую «[[». */
+  caretBefore: string
+  /** Два символа справа от курсора — чтобы заменить уже стоящие «]]» при правке готовой ссылки. */
+  caretAfter: string
 }
 
 export type FormatCommand =
@@ -97,6 +101,7 @@ export type FormatCommand =
   | 'deleteColumn'
   | 'deleteTable'
   | 'clearFormatting'
+  | 'wikiLink' // arg: { title, removeBefore, removeAfter } — §6.19, вставка «[[Название]]»
   | 'undo'
   | 'redo'
 
@@ -191,7 +196,38 @@ export function computeFormatState(state: EditorState): FormatState {
     canOutdent: listItem ? liftListItem(listItem)(state) : false,
     canUndo: undoDepth(state) > 0,
     canRedo: redoDepth(state) > 0,
+    ...caretContext(state),
   }
+}
+
+/** Текст вокруг курсора внутри его текстового блока (пусто при выделении и в блоке кода). */
+function caretContext(state: EditorState): { caretBefore: string; caretAfter: string } {
+  const { selection } = state
+  const { $from } = selection
+  const parent = $from.parent
+  if (!selection.empty || !parent.isTextblock || parent.type.spec.code) {
+    return { caretBefore: '', caretAfter: '' }
+  }
+  const start = $from.start()
+  const end = $from.end()
+  const pos = $from.pos
+  const before = state.doc.textBetween(Math.max(start, pos - 120), pos, '\n', '\ufffc')
+  const after = state.doc.textBetween(pos, Math.min(end, pos + 2), '\n', '\ufffc')
+  return { caretBefore: before, caretAfter: after }
+}
+
+/** Заменяет набранное «[[запрос» (и стоящие следом «]]») на «[[Название]]», курсор — после скобок. */
+function insertWikiLink(view: EditorView, arg: { title: string; removeBefore?: number; removeAfter?: number }) {
+  const { state } = view
+  const { $from } = state.selection
+  if (!state.selection.empty || !$from.parent.isTextblock) return
+  const pos = $from.pos
+  const from = Math.max($from.start(), pos - Math.max(0, arg.removeBefore ?? 0))
+  const to = Math.min($from.end(), pos + Math.max(0, arg.removeAfter ?? 0))
+  const text = `[[${arg.title}]]`
+  const tr = state.tr.insertText(text, from, to)
+  tr.setSelection(TextSelection.create(tr.doc, from + text.length))
+  view.dispatch(tr)
 }
 
 /** Проставляет attrs.checked всем пунктам списка в выделении (null — обычный пункт). */
@@ -405,6 +441,9 @@ export function runFormatCommand(ctx: Ctx, command: FormatCommand, arg?: any) {
       break
     case 'clearFormatting':
       clearFormatting(ctx, view)
+      break
+    case 'wikiLink':
+      insertWikiLink(view, arg)
       break
     case 'undo':
       commands.call(undoCommand.key)
