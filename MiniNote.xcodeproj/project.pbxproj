@@ -69,6 +69,7 @@
 		9CD7EA4BB50343E7AE81D411 /* RestoreTokenTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DFA70309E74A4C6DA2CA9E4F /* RestoreTokenTests.swift */; };
 		CCE4D333021643EFAC2A937D /* PasswordPolicyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8B078323D154DF09ADDF002 /* PasswordPolicyTests.swift */; };
 		E4D8BEBDF9504A48B849206B /* CategoryTreeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E074E053075B4FD09B5EBD7A /* CategoryTreeTests.swift */; };
+		4C4A9A7B73974FEA8E72C9BD /* SyncEngineEndToEndTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07B36E872DBC42EC9446D39C /* SyncEngineEndToEndTests.swift */; };
 		292803EAA69F42C19DEFFEE8 /* FavoriteReconcilerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E230F4202E3244C2A3634A5D /* FavoriteReconcilerTests.swift */; };
 		18CD0913B2A748CFAD287BEA /* AccountDeletionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 227D7431FE344CE58476877A /* AccountDeletionTests.swift */; };
 		3EF0A614ABA344E4AEF7422A /* ServerAddressTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FDAA18D0D97648EBBED41B79 /* ServerAddressTests.swift */; };
@@ -185,6 +186,7 @@
 		DFA70309E74A4C6DA2CA9E4F /* RestoreTokenTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RestoreTokenTests.swift; sourceTree = "<group>"; };
 		A8B078323D154DF09ADDF002 /* PasswordPolicyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PasswordPolicyTests.swift; sourceTree = "<group>"; };
 		E074E053075B4FD09B5EBD7A /* CategoryTreeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = CategoryTreeTests.swift; path = MiniNoteTests/CategoryTreeTests.swift; sourceTree = SOURCE_ROOT; };
+		07B36E872DBC42EC9446D39C /* SyncEngineEndToEndTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SyncEngineEndToEndTests.swift; path = MiniNoteTests/SyncEngineEndToEndTests.swift; sourceTree = SOURCE_ROOT; };
 		E230F4202E3244C2A3634A5D /* FavoriteReconcilerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FavoriteReconcilerTests.swift; sourceTree = "<group>"; };
 		227D7431FE344CE58476877A /* AccountDeletionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountDeletionTests.swift; sourceTree = "<group>"; };
 		FDAA18D0D97648EBBED41B79 /* ServerAddressTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerAddressTests.swift; sourceTree = "<group>"; };
@@ -289,6 +291,7 @@
 				DFA70309E74A4C6DA2CA9E4F /* RestoreTokenTests.swift */,
 				A8B078323D154DF09ADDF002 /* PasswordPolicyTests.swift */,
 				E074E053075B4FD09B5EBD7A /* CategoryTreeTests.swift */,
+				07B36E872DBC42EC9446D39C /* SyncEngineEndToEndTests.swift */,
 				E230F4202E3244C2A3634A5D /* FavoriteReconcilerTests.swift */,
 				227D7431FE344CE58476877A /* AccountDeletionTests.swift */,
 				FDAA18D0D97648EBBED41B79 /* ServerAddressTests.swift */,
@@ -643,6 +646,7 @@
 				9CD7EA4BB50343E7AE81D411 /* RestoreTokenTests.swift in Sources */,
 				CCE4D333021643EFAC2A937D /* PasswordPolicyTests.swift in Sources */,
 				E4D8BEBDF9504A48B849206B /* CategoryTreeTests.swift in Sources */,
+				4C4A9A7B73974FEA8E72C9BD /* SyncEngineEndToEndTests.swift in Sources */,
 				292803EAA69F42C19DEFFEE8 /* FavoriteReconcilerTests.swift in Sources */,
 				18CD0913B2A748CFAD287BEA /* AccountDeletionTests.swift in Sources */,
 				3EF0A614ABA344E4AEF7422A /* ServerAddressTests.swift in Sources */,
