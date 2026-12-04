@@ -33,8 +33,6 @@ struct NoteEdit: View {
     // синхронизироваться на момент открытия экрана (гонка на свежем логине), разовый снимок
     // остаётся пустым навсегда — с @Query список сам подтянется, как только категории придут.
     @Query(sort: \Category.sort) private var categories: [Category]
-    @Query(filter: #Predicate<Note> { !$0.pendingDelete }, sort: \Note.updatedAt, order: .reverse)
-    private var notes: [Note]
     @State private var isSuggestionDismissed = false
     @State private var selectedLinkSuggestionIndex = 0
 
@@ -169,7 +167,14 @@ struct NoteEdit: View {
 
     private var suggestionInput: SuggestionInput? {
         guard let query = openLinkQuery else { return nil }
-        let snapshots = notes.map { NoteLinks.Snapshot(id: $0.localId, title: $0.title, text: "") }
+        // Выборка только пока набрана «[[» (а не @Query на весь экран правки): живой запрос
+        // на все заметки в теле NoteEdit перерисовывает весь экран на каждое изменение контекста.
+        let descriptor = FetchDescriptor<Note>(
+            predicate: #Predicate { !$0.pendingDelete },
+            sortBy: [SortDescriptor(\.updatedAt, order: .reverse)]
+        )
+        let fetched = (try? modelContext.fetch(descriptor)) ?? []
+        let snapshots = fetched.map { NoteLinks.Snapshot(id: $0.localId, title: $0.title, text: "") }
         return SuggestionInput(query: query.query, excluding: existingNote?.localId, notes: snapshots)
     }
 
