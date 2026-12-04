@@ -34,6 +34,10 @@ struct ProfileEditView: View {
                     .textFieldStyle(.roundedBorder)
                     .textContentType(.password)
 
+                // §6.23 — см. RegisterView. Метр виден только при непустом пароле
+                // (пустой = меняется только имя, см. isChangePassword).
+                StrengthMeterView(password: password)
+
                 SecureField("Confirm password", text: $confirmPassword)
                     .textFieldStyle(.roundedBorder)
                     .textContentType(.password)
@@ -60,6 +64,12 @@ struct ProfileEditView: View {
     }
 
     private func updateProfile() {
+        // §6.23: PUT /users/password не валидирует энтропию на бэкенде (gap, Приложение A) —
+        // клиент обязан сам, текст совпадает с серверным code 9.
+        if isChangePassword && !PasswordPolicy.isPolicyOk(password) {
+            errorMessage = PasswordPolicy.rejectionMessage
+            return
+        }
         isSaving = true
         errorMessage = nil
         Task {

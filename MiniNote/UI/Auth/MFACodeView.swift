@@ -19,6 +19,7 @@ struct MFAChallenge: Identifiable {
 struct MFACodeView: View {
     @EnvironmentObject var userData: UserData
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var modelContext
     let challenge: MFAChallenge
 
     @State private var code: String = ""
@@ -114,6 +115,8 @@ struct MFACodeView: View {
             isVerifying = false
             switch outcome {
             case .success:
+                // §7.5: до старта синка — см. ContentView.
+                CacheOwnership.ensureOwnership(email: userData.login, baseUrl: userData.apiServer, context: modelContext)
                 userData.accessToken = KeychainStore.read(for: KeychainKey.accessToken) ?? ""
                 userData.isLogin = true
                 SyncScheduler.shared.triggerAfterLogin()

@@ -89,7 +89,14 @@ final class SyncScheduler: ObservableObject {
     private func scheduleNextBackgroundTask() {
         let request = BGAppRefreshTaskRequest(identifier: Self.backgroundTaskIdentifier)
         request.earliestBeginDate = Date(timeIntervalSinceNow: 15 * 60)
-        try? BGTaskScheduler.shared.submit(request)
+        do {
+            try BGTaskScheduler.shared.submit(request)
+        } catch {
+            // Типичная причина — отсутствие BGTaskSchedulerPermittedIdentifiers/UIBackgroundModes
+            // в Info.plist (сейчас добавлены) либо запуск в симуляторе. Молча проглатывать нельзя:
+            // именно так фоновый синк был мёртв незаметно.
+            NSLog("SyncScheduler: BGAppRefreshTask submit failed: \(error.localizedDescription)")
+        }
     }
 
     private func handleBackgroundTask(_ task: BGAppRefreshTask) {

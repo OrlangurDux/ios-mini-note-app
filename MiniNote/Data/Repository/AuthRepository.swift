@@ -78,6 +78,11 @@ struct AuthRepository {
                 as: Response.self
             )
             guard registerResponse.success else {
+                // §6.23: серверный code 9 (insecure password) маппится на тот же локализованный
+                // текст, что и клиентская валидация — пользователь видит единое сообщение.
+                if registerResponse.error?.code == 9 {
+                    return .failure(PasswordPolicy.rejectionMessage)
+                }
                 return .failure(registerResponse.error?.message ?? NSLocalizedString("Registration failed", comment: ""))
             }
         } catch {
@@ -141,6 +146,10 @@ struct AuthRepository {
                 as: RespForgot.self
             )
             guard response.success else {
+                // §6.23: маппинг code 9 — см. register().
+                if response.error?.code == 9 {
+                    return .failure(PasswordPolicy.rejectionMessage)
+                }
                 return .failure(response.error?.message ?? NSLocalizedString("Request failed", comment: ""))
             }
             return .success(message: response.data?.message ?? "")

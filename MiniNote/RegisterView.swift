@@ -11,6 +11,7 @@ import PopupView
 
 struct RegisterView: View {
     @Environment(\.presentationMode) var presentationMode: Binding<PresentationMode>
+    @Environment(\.modelContext) private var modelContext
     @EnvironmentObject var registerData: RegisterData
     @EnvironmentObject var userData: UserData
     @StateObject var resultInfo = ResultInfo()
@@ -43,6 +44,10 @@ struct RegisterView: View {
                     SecureField("Password", text: $registerData.password)
                         .textFieldStyle(.roundedBorder)
                         .textContentType(.password)
+
+                    // §6.23: измеритель стойкости при вводе; слабые пароли отклоняются
+                    // клиентом тем же текстом, что шлёт бэкенд (code 9).
+                    StrengthMeterView(password: registerData.password)
 
                     SecureField("Confirm password", text: $registerData.confirmPassword)
                         .textFieldStyle(.roundedBorder)
@@ -102,6 +107,14 @@ struct RegisterView: View {
     }
 
     private func register(){
+        // §6.23: бэкенд валидирует энтропию только на register (code 9) — но отклонять
+        // слабый пароль обязаны сами до запроса, текст совпадает с серверным.
+        guard PasswordPolicy.isPolicyOk(registerData.password) else {
+            resultInfo.showingPopover = true
+            resultInfo.isError = true
+            resultInfo.message = PasswordPolicy.rejectionMessage
+            return
+        }
         isRegistering = true
         Task {
             let outcome = await authRepository.register(
@@ -112,6 +125,8 @@ struct RegisterView: View {
             isRegistering = false
             switch outcome {
             case .success:
+                // §7.5: до старта синка — см. ContentView.
+                CacheOwnership.ensureOwnership(email: registerData.email, baseUrl: userData.apiServer, context: modelContext)
                 userData.accessToken = KeychainStore.read(for: KeychainKey.accessToken) ?? ""
                 userData.isLogin = true
                 SyncScheduler.shared.triggerAfterLogin()

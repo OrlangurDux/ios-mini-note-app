@@ -139,6 +139,9 @@ struct ContentView: View {
             isSigningIn = false
             switch outcome {
             case .success:
+                // §7.5: до старта синка — чужой кэш прежнего владельца не должен ни
+                // показываться, ни уйти на сервер под новым токеном.
+                CacheOwnership.ensureOwnership(email: userData.login, baseUrl: userData.apiServer, context: modelContext)
                 userData.accessToken = KeychainStore.read(for: KeychainKey.accessToken) ?? ""
                 userData.isLogin = true
                 syncScheduler.triggerAfterLogin()

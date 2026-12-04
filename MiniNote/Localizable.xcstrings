@@ -276,6 +276,23 @@
         }
       }
     },
+    "Close": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Закрыть"
+          }
+        }
+      }
+    },
     "Code block": {
       "localizations": {
         "ru": {
@@ -326,6 +343,23 @@
         }
       }
     },
+    "Could not delete account": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not delete account"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось удалить аккаунт"
+          }
+        }
+      }
+    },
     "Could not reach this server": {
       "localizations": {
         "ru": {
@@ -372,6 +406,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Удалить"
+          }
+        }
+      }
+    },
+    "Delete account": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete account"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить аккаунт"
           }
         }
       }
@@ -486,6 +537,23 @@
         }
       }
     },
+    "Edit server": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit server"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Изменить сервер"
+          }
+        }
+      }
+    },
     "Email": {
       "localizations": {
         "ru": {
@@ -502,6 +570,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Email:"
+          }
+        }
+      }
+    },
+    "Enter a valid server address": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter a valid server address"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Введите корректный адрес сервера"
           }
         }
       }
@@ -568,6 +653,16 @@
         }
       }
     },
+    "Fair password": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Средний пароль"
+          }
+        }
+      }
+    },
     "Favorites": {
       "localizations": {
         "ru": {
@@ -614,6 +709,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Забыли пароль?"
+          }
+        }
+      }
+    },
+    "Good password": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Хороший пароль"
           }
         }
       }
@@ -674,6 +779,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Код в строке"
+          }
+        }
+      }
+    },
+    "Insecure password, try including more special characters or using a longer password": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ненадёжный пароль, попробуйте добавить специальные символы или использовать более длинный пароль"
           }
         }
       }
@@ -784,6 +899,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Логин"
+          }
+        }
+      }
+    },
+    "Mentions (%lld)": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mentions (%lld)"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Упоминания (%lld)"
+          }
+        }
+      }
+    },
+    "Message": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Message"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сообщение"
           }
         }
       }
@@ -939,6 +1088,23 @@
         }
       }
     },
+    "Only HTTPS addresses are allowed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only HTTPS addresses are allowed"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Разрешены только адреса HTTPS"
+          }
+        }
+      }
+    },
     "Parent category": {
       "localizations": {
         "ru": {
@@ -955,6 +1121,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Пароль"
+          }
+        }
+      }
+    },
+    "Password strength": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Надёжность пароля"
           }
         }
       }
@@ -1259,12 +1435,73 @@
         }
       }
     },
+    "Strong password": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Надёжный пароль"
+          }
+        }
+      }
+    },
+    "Sync": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sync"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Синхронизировать"
+          }
+        }
+      }
+    },
+    "Sync Now": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sync Now"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Синхронизировать"
+          }
+        }
+      }
+    },
     "Sync conflict": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Конфликт синхронизации"
+          }
+        }
+      }
+    },
+    "Syncing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Syncing"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Синхронизация…"
           }
         }
       }
@@ -1440,6 +1677,23 @@
         }
       }
     },
+    "Untitled": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Untitled"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Без названия"
+          }
+        }
+      }
+    },
     "Update": {
       "localizations": {
         "ru": {
@@ -1490,6 +1744,16 @@
         }
       }
     },
+    "Very weak password": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Очень слабый пароль"
+          }
+        }
+      }
+    },
     "Waiting to sync": {
       "localizations": {
         "ru": {
@@ -1500,88 +1764,12 @@
         }
       }
     },
-    "•": {},
-    "Only HTTPS addresses are allowed": {
-      "extractionState": "manual",
+    "Weak password": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Разрешены только адреса HTTPS"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Only HTTPS addresses are allowed"
-          }
-        }
-      }
-    },
-    "Enter a valid server address": {
-      "extractionState": "manual",
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Введите корректный адрес сервера"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Enter a valid server address"
-          }
-        }
-      }
-    },
-    "Edit server": {
-      "extractionState": "manual",
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Изменить сервер"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Edit server"
-          }
-        }
-      }
-    },
-    "Delete account": {
-      "extractionState": "manual",
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Удалить аккаунт"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Delete account"
-          }
-        }
-      }
-    },
-    "Could not delete account": {
-      "extractionState": "manual",
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Не удалось удалить аккаунт"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Could not delete account"
+            "value": "Слабый пароль"
           }
         }
       }
@@ -1589,122 +1777,21 @@
     "Your account and all your notes and categories will be permanently deleted from the server and from this device. This action cannot be undone.": {
       "extractionState": "manual",
       "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Аккаунт и все ваши заметки и категории будут безвозвратно удалены с сервера и с этого устройства. Это действие нельзя отменить."
-          }
-        },
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Your account and all your notes and categories will be permanently deleted from the server and from this device. This action cannot be undone."
           }
-        }
-      }
-    },
-    "Sync": {
-      "extractionState": "manual",
-      "localizations": {
+        },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Синхронизировать"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sync"
+            "value": "Аккаунт и все ваши заметки и категории будут безвозвратно удалены с сервера и с этого устройства. Это действие нельзя отменить."
           }
         }
       }
     },
-    "Syncing": {
-      "extractionState": "manual",
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Синхронизация…"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Syncing"
-          }
-        }
-      }
-    },
-    "Sync Now": {
-      "extractionState": "manual",
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Синхронизировать"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sync Now"
-          }
-        }
-      }
-    },
-    "Mentions (%lld)": {
-      "extractionState": "manual",
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Упоминания (%lld)"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mentions (%lld)"
-          }
-        }
-      }
-    },
-    "Untitled": {
-      "extractionState": "manual",
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Без названия"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Untitled"
-          }
-        }
-      }
-    },
-    "Close": {
-      "extractionState": "manual",
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Закрыть"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Close"
-          }
-        }
-      }
-    }
+    "•": {}
   },
   "version": "1.0"
 }

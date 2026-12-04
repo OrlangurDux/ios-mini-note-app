@@ -21,6 +21,9 @@ enum KeychainStore {
 
         var attributes = query
         attributes[kSecValueData as String] = data
+        // §9 ТЗ: «после первой разблокировки», без iCloud-синхронизации (ThisDeviceOnly) —
+        // иначе фоновый синк на заблокированном устройстве не прочитает токен.
+        attributes[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
         SecItemAdd(attributes as CFDictionary, nil)
     }
 

@@ -4,6 +4,16 @@
 <dict>
 	<!-- Release: стандартный ATS без исключений (§9). HTTP-исключение для локального
 	     бэкенда живёт только в Info-Additions-Debug.plist (Debug-конфигурация). -->
+	<!-- §6/§7: фоновый синк iOS через BGAppRefreshTask — без этих ключей submit() молча
+	     отклоняется системой (ошибка раньше проглатывалась try?). -->
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>link.orlangur.MiniNote.sync</string>
+	</array>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>fetch</string>
+	</array>
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIColorName</key>

@@ -48,6 +48,9 @@ struct ForgotView: View {
                             .textFieldStyle(.roundedBorder)
                             .textContentType(.password)
 
+                        // §6.23 — см. RegisterView.
+                        StrengthMeterView(password: forgotData.password)
+
                         SecureField("Confirm password", text: $forgotData.confirmPassword)
                             .textFieldStyle(.roundedBorder)
                             .textContentType(.password)
@@ -92,6 +95,14 @@ struct ForgotView: View {
     }
 
     private func forgot() {
+        // §6.23: бэкенд не валидирует энтропию на /users/forgot (gap, Приложение A) —
+        // клиент обязан сам; только на финальном шаге, где вводится новый пароль.
+        if nextStep && !PasswordPolicy.isPolicyOk(forgotData.password) {
+            resultInfo.showingPopover = true
+            resultInfo.isError = true
+            resultInfo.message = PasswordPolicy.rejectionMessage
+            return
+        }
         isSubmitting = true
         let wasOnFinalStep = nextStep
         Task {
