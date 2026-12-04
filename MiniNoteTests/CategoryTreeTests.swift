@@ -22,8 +22,8 @@ final class CategoryTreeTests: XCTestCase {
         context = ModelContext(container)
     }
 
-    private func makeCategory(sort: Int, parent: Category? = nil) -> Category {
-        let category = Category(serverId: nil, name: "C\(sort)", sort: sort)
+    private func makeCategory(sort: Int, parent: MiniNote.Category? = nil) -> MiniNote.Category {
+        let category = MiniNote.Category(serverId: nil, name: "C\(sort)", sort: sort)
         category.parentLocalId = parent?.localId
         context.insert(category)
         return category

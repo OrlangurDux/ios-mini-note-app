@@ -107,6 +107,15 @@ final class MiniNoteUITests: XCTestCase {
         XCTFail("Secure field accepted only \(bullets.count) of \(text.count) chars (paste and typeText both failed)")
     }
 
+    /// Ручной синк из тулбара списка с ожиданием цикла (push очереди + pull + reconciler).
+    /// Используется в тестах с -disableAutoSync, где момент синка контролируется явно.
+    private func tapSyncAndWait(_ app: XCUIApplication) {
+        let syncButton = app.buttons["Sync"]
+        XCTAssertTrue(syncButton.waitForExistence(timeout: 5), "Sync button should exist in the list toolbar")
+        syncButton.tap()
+        Thread.sleep(forTimeInterval: 5)
+    }
+
     /// Сессия из прошлого прогона переживает relaunch (Keychain) — начинаем тест гарантированно
     /// с экрана логина. Написан через navigateToSection, а не app.tabBars.buttons напрямую,
     /// чтобы работать что на compact (таб-бар), что на regular width (боковой список).
@@ -149,10 +158,21 @@ final class MiniNoteUITests: XCTestCase {
         }
         app.navigationBars.buttons.element(boundBy: 0).tap()
 
+        // Самодостаточный сценарий: аккаунт и заметка создаются напрямую через API в этом
+        // же прогоне — никаких захардкоженных аккаунтов прошлых запусков. Это и есть
+        // проверка sync-down: заметка появилась на сервере в обход приложения, pull должен
+        // подтянуть её в список после логина.
+        let password = "TestPass1234!xyz"
+        let email = "mdtest_\(Int(Date().timeIntervalSince1970))@example.com"
+        try LiveBackend.register(email: email, password: password)
+        let token = try LiveBackend.login(email: email, password: password)
+        let markdownBody = "first line with hard break  \nsecond line\n\nnew paragraph after blank line"
+        try LiveBackend.createNote(title: "Line Break Test", body: markdownBody, status: "draft", token: token)
+
         app.textFields["Login"].tap()
-        app.textFields["Login"].typeText("mdtest_1790173096@example.com")
+        app.textFields["Login"].typeText(email)
         app.secureTextFields["Password"].tap()
-        typeSecureReliably("TestPass1234!xyz", into: app.secureTextFields["Password"])
+        typeSecureReliably(password, into: app.secureTextFields["Password"])
         app.buttons["Sign In"].tap()
 
         let noteRow = app.staticTexts["Line Break Test"].firstMatch
@@ -274,7 +294,10 @@ final class MiniNoteUITests: XCTestCase {
     /// version" в детали) вместо того, чтобы молча затереть чужую правку.
     func testFavoriteAndConflictAgainstLiveBackend() throws {
         let app = XCUIApplication()
-        app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        // -disableAutoSync: автосинк выключен, моменты синка контролируются явными тапами —
+        // иначе pull-цикл в окне между внешней правкой и локальным сохранением смержит серверное
+        // состояние, обновит baseline и конфликт §7.3 станет невоспроизводим (гонка по таймингам).
+        app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-disableAutoSync"]
         app.launch()
         XCUIDevice.shared.orientation = .portrait
 
@@ -328,9 +351,9 @@ final class MiniNoteUITests: XCTestCase {
         let noteRow = app.staticTexts[originalTitle].firstMatch
         XCTAssertTrue(noteRow.waitForExistence(timeout: 10))
 
-        // Дать оппортунистическому SyncEngine время создать заметку на сервере (нужен serverId
+        // Автосинк выключен — создаём заметку на сервере явным ручным синком (нужен serverId
         // и до избранного, и до конфликт-чека).
-        Thread.sleep(forTimeInterval: 4)
+        tapSyncAndWait(app)
 
         // --- §6.8: избранное через свайп-действие (leading edge) ---
         noteRow.swipeRight()
@@ -338,8 +361,8 @@ final class MiniNoteUITests: XCTestCase {
         XCTAssertTrue(starButton.waitForExistence(timeout: 5), "Star swipe action should appear")
         starButton.tap()
 
-        // Дать FavoriteReconciler'у цикл на отправку toggle-вызова.
-        Thread.sleep(forTimeInterval: 4)
+        // FavoriteReconciler работает внутри цикла синка — запускаем его вручную.
+        tapSyncAndWait(app)
 
         let token = try LiveBackend.login(email: email, password: password)
         guard let serverId = try LiveBackend.findNoteId(titled: originalTitle, token: token) else {
@@ -369,10 +392,22 @@ final class MiniNoteUITests: XCTestCase {
         editTitleField.typeText("Locally Edited Title")
         app.buttons["Save"].tap()
 
-        // Дать SyncEngine циклу выполнить GET-конфликт-чек перед PUT.
-        Thread.sleep(forTimeInterval: 4)
+        // Локальная правка pending, автосинк выключен — push ещё не случился, поэтому порядок
+        // внешней/локальной правки на результат не влияет. Возвращаемся в список (кнопка синка
+        // живёт в его тулбаре), вручную запускаем цикл — SyncEngine делает GET-конфликт-чек
+        // перед PUT и обнаруживает расхождение updated_at, НЕ затирая внешнюю правку.
+        // После сохранения правки можно оказаться как в детали, так и в списке (зависит от
+        // навигационного флоу) — возвращаемся назад, пока не появится кнопка синка списка.
+        for _ in 0..<2 {
+            if app.buttons["Sync"].waitForExistence(timeout: 2) { break }
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+        }
+        tapSyncAndWait(app)
 
-        // Конфликт должен быть виден в детали заметки как баннер с двумя действиями.
+        // Возвращаемся в деталь заметки — конфликт должен быть виден баннером с двумя действиями.
+        let editedRow = app.staticTexts["Locally Edited Title"].firstMatch
+        XCTAssertTrue(editedRow.waitForExistence(timeout: 5))
+        editedRow.tap()
         XCTAssertTrue(app.buttons["Keep mine"].waitForExistence(timeout: 5), "Conflict banner should appear instead of silently overwriting the server edit")
         XCTAssertTrue(app.buttons["Use server version"].exists)
 
@@ -1303,12 +1338,35 @@ private enum LiveBackend {
         _ = try synchronousData(for: request)
     }
 
-    static func createNote(title: String, status: String, token: String) throws {
+    static func createNote(title: String, body: String = "", status: String, token: String) throws {
         var request = URLRequest(url: URL(string: "http://localhost:9077/api/v1/notes")!)
         request.httpMethod = "POST"
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
-        request.httpBody = "title=\(title)&note=&category_id=&status=\(status)".data(using: .utf8)
+        // form-urlencoded: title/body надо энкодить — в markdown встречаются &, =, % и переводы строк.
+        var components = URLComponents()
+        components.queryItems = [
+            URLQueryItem(name: "title", value: title),
+            URLQueryItem(name: "note", value: body),
+            URLQueryItem(name: "category_id", value: ""),
+            URLQueryItem(name: "status", value: status),
+        ]
+        // queryItems энкодятся как для query — для form-urlencoded тела это тот же percent-encoding.
+        request.httpBody = components.percentEncodedQuery?.data(using: .utf8)
+        _ = try synchronousData(for: request)
+    }
+
+    static func register(email: String, password: String) throws {
+        var request = URLRequest(url: URL(string: "http://localhost:9077/api/v1/users/register")!)
+        request.httpMethod = "POST"
+        request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+        var components = URLComponents()
+        components.queryItems = [
+            URLQueryItem(name: "email", value: email),
+            URLQueryItem(name: "password", value: password),
+            URLQueryItem(name: "name", value: "UI Test"),
+        ]
+        request.httpBody = components.percentEncodedQuery?.data(using: .utf8)
         _ = try synchronousData(for: request)
     }
 

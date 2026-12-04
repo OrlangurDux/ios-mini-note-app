@@ -38,7 +38,16 @@ final class SyncScheduler: ObservableObject {
         #endif
     }
 
+    /// UI-тесты передают -disableAutoSync: автоматические триггеры выключаются, чтобы
+    /// тест мог детерминированно управлять моментом синка вручную (syncNow остаётся
+    /// рабочим) — иначе pull-цикл в непредсказуемый момент смержит серверное состояние
+    /// и сценарий конфликта §7.3 невоспроизводим по таймингам.
+    private var autoSyncDisabled: Bool {
+        ProcessInfo.processInfo.arguments.contains("-disableAutoSync")
+    }
+
     func triggerOpportunistic() {
+        guard !autoSyncDisabled else { return }
         run()
     }
 
@@ -50,6 +59,7 @@ final class SyncScheduler: ObservableObject {
     }
 
     func triggerAfterLogin() {
+        guard !autoSyncDisabled else { return }
         run()
     }
 
