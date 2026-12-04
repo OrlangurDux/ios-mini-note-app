@@ -16,7 +16,9 @@ import {
   insertHardbreakCommand,
   insertHrCommand,
   insertImageCommand,
+  inlineCodeSchema,
   liftListItemCommand,
+  linkSchema,
   sinkListItemCommand,
   toggleEmphasisCommand,
   toggleInlineCodeCommand,
@@ -71,6 +73,28 @@ export interface FormatState {
   caretBefore: string
   /** Два символа справа от курсора — чтобы заменить уже стоящие «]]» при правке готовой ссылки. */
   caretAfter: string
+  /** Позиция курсора в координатах WKWebView (CSS px = pt); null — курсор не в обычном тексте. */
+  caretRect: { x: number; y: number; width: number; height: number } | null
+  /** Видимый размер web view в тех же координатах, что caretRect. */
+  viewportWidth: number
+  viewportHeight: number
+}
+
+/** MiniNote-правки схемы marks: границы link/inline-code не затягивают новый обычный текст. */
+export function configureMiniNoteMarkSchema(ctx: Ctx) {
+  // Link mark must not be inclusive: typing right after a link should start plain text,
+  // not extend the link. Milkdown core закрывает это как app-level customization.
+  ctx.update(linkSchema.key, (prev) => (c) => ({
+    ...prev(c),
+    inclusive: false,
+  }))
+
+  // Аналогично inline code: иначе курсор в конце строки после закрывающего backtick
+  // продолжает код, и введённая там «[[…» справедливо не считается wiki-ссылкой.
+  ctx.update(inlineCodeSchema.key, (prev) => (c) => ({
+    ...prev(c),
+    inclusive: false,
+  }))
 }
 
 export type FormatCommand =
@@ -152,7 +176,7 @@ function currentLinkHref(state: EditorState): string {
   return href || String(type.isInSet($from.marks())?.attrs.href ?? '')
 }
 
-export function computeFormatState(state: EditorState): FormatState {
+export function computeFormatState(state: EditorState, view?: EditorView): FormatState {
   const { $from } = state.selection
   let bulletList = false
   let orderedList = false
@@ -196,24 +220,64 @@ export function computeFormatState(state: EditorState): FormatState {
     canOutdent: listItem ? liftListItem(listItem)(state) : false,
     canUndo: undoDepth(state) > 0,
     canRedo: redoDepth(state) > 0,
-    ...caretContext(state),
+    ...caretContext(state, view),
+    ...viewportSize(),
   }
 }
 
-/** Текст вокруг курсора внутри его текстового блока (пусто при выделении и в блоке кода). */
-function caretContext(state: EditorState): { caretBefore: string; caretAfter: string } {
+function viewportSize(): { viewportWidth: number; viewportHeight: number } {
+  const viewport = window.visualViewport
+  const scale = viewport?.scale || 1
+  const round = (value: number) => Math.round(value * 2) / 2
+  return {
+    viewportWidth: round((viewport?.width ?? window.innerWidth) * scale),
+    viewportHeight: round((viewport?.height ?? window.innerHeight) * scale),
+  }
+}
+
+/** Текст вокруг курсора внутри его текстового блока (пусто при выделении и в коде). */
+function caretContext(
+  state: EditorState,
+  view?: EditorView,
+): { caretBefore: string; caretAfter: string; caretRect: FormatState['caretRect'] } {
+  const empty = { caretBefore: '', caretAfter: '', caretRect: null }
   const { selection } = state
   const { $from } = selection
   const parent = $from.parent
-  if (!selection.empty || !parent.isTextblock || parent.type.spec.code) {
-    return { caretBefore: '', caretAfter: '' }
-  }
+  const inlineCode = state.schema.marks.inlineCode
   const start = $from.start()
   const end = $from.end()
   const pos = $from.pos
+  // На границе сразу после инлайн-кода `$from.marks()` всё ещё может содержать code,
+  // хотя новые символы уже обычные. Поэтому смотрим на реальный последний символ
+  // перед курсором: только если он сам в коде, контекст ссылок подавляем.
+  const lastCharIsInlineCode = !!inlineCode && pos > start && state.doc.rangeHasMark(pos - 1, pos, inlineCode)
+  if (!selection.empty || !parent.isTextblock || parent.type.spec.code || lastCharIsInlineCode) {
+    return empty
+  }
   const before = state.doc.textBetween(Math.max(start, pos - 120), pos, '\n', '\ufffc')
   const after = state.doc.textBetween(pos, Math.min(end, pos + 2), '\n', '\ufffc')
-  return { caretBefore: before, caretAfter: after }
+
+  let caretRect: FormatState['caretRect'] = null
+  if (view) {
+    try {
+      const coords = view.coordsAtPos(pos)
+      const viewport = window.visualViewport
+      const scale = viewport?.scale || 1
+      const offsetX = viewport?.offsetLeft || 0
+      const offsetY = viewport?.offsetTop || 0
+      const round = (value: number) => Math.round(value * 2) / 2
+      caretRect = {
+        x: round((coords.left - offsetX) * scale),
+        y: round((coords.top - offsetY) * scale),
+        width: round((coords.right - coords.left) * scale),
+        height: round((coords.bottom - coords.top) * scale),
+      }
+    } catch {
+      caretRect = null
+    }
+  }
+  return { caretBefore: before, caretAfter: after, caretRect }
 }
 
 /** Заменяет набранное «[[запрос» (и стоящие следом «]]») на «[[Название]]», курсор — после скобок. */
@@ -225,7 +289,9 @@ function insertWikiLink(view: EditorView, arg: { title: string; removeBefore?: n
   const from = Math.max($from.start(), pos - Math.max(0, arg.removeBefore ?? 0))
   const to = Math.min($from.end(), pos + Math.max(0, arg.removeAfter ?? 0))
   const text = `[[${arg.title}]]`
-  const tr = state.tr.insertText(text, from, to)
+  // Вставляем именно plain text node: insertText унаследовал бы marks позиции
+  // (например inline code на границе), а wiki-ссылка по §6.19 в коде не работает.
+  const tr = state.tr.replaceWith(from, to, state.schema.text(text))
   tr.setSelection(TextSelection.create(tr.doc, from + text.length))
   view.dispatch(tr)
 }
@@ -459,11 +525,13 @@ function postFormatState(state: FormatState) {
   window.webkit?.messageHandlers?.editorBridge?.postMessage({ type: 'formatState', state })
 }
 
+let wikiLinkPopoverVisible = false
+
 /** ProseMirror-плагин: после каждого обновления вида шлёт состояние в Swift, если оно изменилось. */
 export const formatStatePlugin = $prose(() => {
   let last = ''
-  const report = (state: EditorState) => {
-    const next = computeFormatState(state)
+  const report = (view: EditorView) => {
+    const next = computeFormatState(view.state, view)
     const json = JSON.stringify(next)
     if (json === last) return
     last = json
@@ -471,9 +539,86 @@ export const formatStatePlugin = $prose(() => {
   }
   return new Plugin({
     key: new PluginKey('MINOTE_FORMAT_STATE'),
+    appendTransaction: (transactions, oldState, newState) => {
+      const inlineCode = newState.schema.marks.inlineCode
+      const { selection, storedMarks } = newState
+      if (!inlineCode || !selection.empty) return null
+      const { $from } = selection
+      const pos = $from.pos
+      if (!$from.parent.isTextblock) return null
+
+      const oldFrom = oldState.selection.$from
+      const oldPos = oldFrom.pos
+      const oldStart = oldFrom.start()
+      const oldEnd = oldFrom.end()
+      const oldBeforeIsCode = oldPos > oldStart && oldState.doc.rangeHasMark(oldPos - 1, oldPos, inlineCode)
+      const oldAfterIsCode = oldPos < oldEnd && oldState.doc.rangeHasMark(oldPos, oldPos + 1, inlineCode)
+
+      // В contenteditable браузер физически вставляет символы внутрь завершающего <code>,
+      // даже если курсор логически стоял на его правой границе. Освобождаем такой freshly-
+      // typed текст от inline-code: иначе «[[query» после `кода` навсегда остаётся кодом.
+      if (
+        transactions.some((tr) => tr.docChanged) &&
+        oldBeforeIsCode &&
+        !oldAfterIsCode &&
+        pos > oldPos &&
+        newState.doc.rangeHasMark(oldPos, pos, inlineCode)
+      ) {
+        return newState.tr.removeMark(oldPos, pos, inlineCode)
+      }
+
+      // Дополнительно держим storedMarks пустыми на правой границе — это нужно для
+      // программных вставок и для правильного состояния нативной кнопки Inline code.
+      if (storedMarks && storedMarks.length === 0) return null
+      const start = $from.start()
+      const end = $from.end()
+      const beforeIsCode = pos > start && newState.doc.rangeHasMark(pos - 1, pos, inlineCode)
+      const afterIsCode = pos < end && newState.doc.rangeHasMark(pos, pos + 1, inlineCode)
+      if (beforeIsCode && !afterIsCode) return newState.tr.setStoredMarks([])
+      return null
+    },
     view: (view) => {
-      report(view.state)
-      return { update: (view) => report(view.state) }
+      let frame = 0
+      const scheduleReport = () => {
+        if (frame) return
+        frame = requestAnimationFrame(() => {
+          frame = 0
+          report(view)
+        })
+      }
+      const onKeyDown = (event: KeyboardEvent) => {
+        if (!wikiLinkPopoverVisible || event.isComposing) return
+        if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
+        let key: string | null = null
+        if (event.key === 'ArrowDown') key = 'down'
+        else if (event.key === 'ArrowUp') key = 'up'
+        else if (event.key === 'Enter' || event.key === 'Tab') key = 'confirm'
+        else if (event.key === 'Escape') key = 'dismiss'
+        if (!key) return
+        event.preventDefault()
+        event.stopPropagation()
+        window.webkit?.messageHandlers?.editorBridge?.postMessage({ type: 'wikilink-key', key })
+      }
+
+      const scroller = view.dom.closest('#editor')
+      scroller?.addEventListener('scroll', scheduleReport, { passive: true })
+      window.addEventListener('resize', scheduleReport)
+      window.visualViewport?.addEventListener('resize', scheduleReport)
+      window.visualViewport?.addEventListener('scroll', scheduleReport)
+      view.dom.addEventListener('keydown', onKeyDown, true)
+      report(view)
+
+      return {
+        update: (updatedView) => report(updatedView),
+        destroy: () => {
+          if (frame) cancelAnimationFrame(frame)
+          scroller?.removeEventListener('scroll', scheduleReport)
+          window.removeEventListener('resize', scheduleReport)
+          window.visualViewport?.removeEventListener('resize', scheduleReport)
+          window.visualViewport?.removeEventListener('scroll', scheduleReport)
+          view.dom.removeEventListener('keydown', onKeyDown, true)
+        },
+      }
     },
   })
 })
@@ -487,6 +632,9 @@ export function installFormattingBridge(editor: Editor, bridge: object) {
       } catch (error) {
         console.error('Error running format command:', error)
       }
+    },
+    setWikiLinkPopoverVisible(visible: unknown) {
+      wikiLinkPopoverVisible = visible === true
     },
   })
 }

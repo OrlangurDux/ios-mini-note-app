@@ -404,6 +404,20 @@ struct LinkedNoteView: View {
     }
 }
 
+/// Закрыть экран правки, открытый как элемент path стека: владелец path снимает верхний элемент.
+/// `dismiss()` внутри глубокого path-стека (ссылки Alpha → Beta → Alpha → правка) не закрывал
+/// правку, поэтому путь снимаем явно.
+private struct CloseEditorKey: EnvironmentKey {
+    static let defaultValue: (() -> Void)? = nil
+}
+
+extension EnvironmentValues {
+    var closeEditor: (() -> Void)? {
+        get { self[CloseEditorKey.self] }
+        set { self[CloseEditorKey.self] = newValue }
+    }
+}
+
 /// Правка заметки как значение маршрута: при непустом path стека (переходы по ссылкам)
 /// NavigationLink(destination:) нельзя представить в path-массиве UUID, и SwiftUI зацикливался
 /// на согласовании стека — поэтому и правка идёт через тот же path-механизм.

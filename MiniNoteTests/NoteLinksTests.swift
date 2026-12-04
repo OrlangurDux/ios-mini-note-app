@@ -7,6 +7,7 @@
 //
 
 import XCTest
+import SwiftMilkdown
 @testable import MiniNote
 
 final class NoteLinksTests: XCTestCase {
@@ -169,6 +170,44 @@ final class NoteLinksTests: XCTestCase {
     func testContainingMatchesFollowPrefixMatches() {
         let notes = [snap("Beta alpha"), snap("Alpha one")]
         XCTAssertEqual(NoteLinks.suggestions(query: "alpha", notes: notes, excluding: nil), ["Alpha one", "Beta alpha"])
+    }
+
+    // MARK: Позиционирование popover
+
+    func testWikiLinkPopoverPrefersBelowCaretAndFollowsItHorizontally() {
+        var caret = MilkdownCaretRect()
+        caret.x = 40
+        caret.y = 100
+        caret.height = 20
+
+        let placement = WikiLinkPopoverLayout.placement(
+            caret: caret,
+            editorSize: CGSize(width: 390, height: 600),
+            rowCount: 2
+        )
+
+        let left = placement.centerX - placement.width / 2
+        let top = placement.centerY - placement.height / 2
+        XCTAssertEqual(left, 40)
+        XCTAssertEqual(top, 126, "top = caret bottom (120) + gap (6)")
+    }
+
+    func testWikiLinkPopoverFlipsAboveNearBottomAndClampsRightEdge() {
+        var caret = MilkdownCaretRect()
+        caret.x = 350
+        caret.y = 500
+        caret.height = 20
+
+        let placement = WikiLinkPopoverLayout.placement(
+            caret: caret,
+            editorSize: CGSize(width: 390, height: 560),
+            rowCount: 6
+        )
+        let right = placement.centerX + placement.width / 2
+        let bottom = placement.centerY + placement.height / 2
+
+        XCTAssertEqual(right, 382, "правый край не дальше editor width - margin")
+        XCTAssertLessThan(bottom, 500, "у нижнего края редактора popover открывается над курсором")
     }
 
     // MARK: Экранирование

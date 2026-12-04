@@ -971,11 +971,10 @@ final class MiniNoteUITests: XCTestCase {
         XCTAssertEqual(app.textFields["Title"].value as? String, "Alpha", "Top-of-stack note (Alpha) should be edited; bars: \(app.navigationBars.allElementsBoundByIndex.map(\.identifier)); edit frames: \(editButtons.map { "\($0.frame)" })")
         let editor = app.webViews.firstMatch
         XCTAssertTrue(editor.waitForExistence(timeout: 10))
-        editor.tap()
-        Thread.sleep(forTimeInterval: 1)
-        app.typeText(" [[Be")
+        typeReliably(" [[Be", into: editor, app: app)
         let strip = app.descendants(matching: .any)["linkSuggestions"].firstMatch
-        XCTAssertTrue(strip.waitForExistence(timeout: 10), "Typing [[ should open the suggestion bar")
+        XCTAssertTrue(strip.waitForExistence(timeout: 10), "Typing [[ should open the suggestion popover")
+        XCTAssertTrue(editor.frame.contains(strip.frame), "Suggestion popover should be anchored inside the editor bounds; editor: \(editor.frame), popover: \(strip.frame)")
         let pick = strip.buttons["Beta"].firstMatch
         XCTAssertTrue(pick.exists, "Beta should be suggested")
         let suggestionShot = XCTAttachment(screenshot: app.screenshot())

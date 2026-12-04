@@ -97,6 +97,24 @@ public enum MilkdownCommand: Sendable, Equatable {
   }
 }
 
+/// Прямоугольник курсора в координатах WKWebView (в пунктах, не device pixels).
+public struct MilkdownCaretRect: Equatable, Sendable, Decodable {
+  public var x = 0.0
+  public var y = 0.0
+  public var width = 0.0
+  public var height = 0.0
+
+  public init() {}
+}
+
+/// Клавиша, перехваченная JS-стороной, пока открыт popover wiki-подсказок.
+public enum MilkdownWikiLinkKey: String, Sendable {
+  case down
+  case up
+  case confirm
+  case dismiss
+}
+
 /// Форматирование в позиции курсора/выделения — зеркало FormatState из formatting.ts.
 public struct MilkdownFormatState: Equatable, Sendable, Decodable {
   public var bold = false
@@ -121,6 +139,11 @@ public struct MilkdownFormatState: Equatable, Sendable, Decodable {
   /// Текст блока слева от курсора и два символа справа — по ним приложение определяет «[[…».
   public var caretBefore = ""
   public var caretAfter = ""
+  /// Координаты курсора внутри web view; nil — курсор не в обычном тексте.
+  public var caretRect: MilkdownCaretRect?
+  /// Видимый размер web view в тех же координатах, что caretRect.
+  public var viewportWidth = 0.0
+  public var viewportHeight = 0.0
 
   public init() {}
 }
@@ -128,6 +151,7 @@ public struct MilkdownFormatState: Equatable, Sendable, Decodable {
 @MainActor
 public final class MilkdownCommander: ObservableObject {
   @Published public private(set) var state = MilkdownFormatState()
+  public let wikiLinkKeyEvents = PassthroughSubject<MilkdownWikiLinkKey, Never>()
   weak var webView: WKWebView?
 
   public init() {}
@@ -147,6 +171,16 @@ public final class MilkdownCommander: ObservableObject {
     webView?.evaluateJavaScript("window.editorBridge?.runCommand?.(\(call));", completionHandler: nil)
   }
 
+  /// Сообщает JS, виден ли нативный popover подсказок: только тогда стрелки/Enter/Esc
+  /// перехватываются у редактора и уходят в приложение.
+  public func setWikiLinkPopoverVisible(_ visible: Bool) {
+    let flag = visible ? "true" : "false"
+    webView?.evaluateJavaScript(
+      "window.editorBridge?.setWikiLinkPopoverVisible?.(\(flag));",
+      completionHandler: nil
+    )
+  }
+
   func receive(stateMessage: Any) {
     guard JSONSerialization.isValidJSONObject(stateMessage),
       let data = try? JSONSerialization.data(withJSONObject: stateMessage),
@@ -154,5 +188,10 @@ public final class MilkdownCommander: ObservableObject {
       decoded != state
     else { return }
     state = decoded
+  }
+
+  func receive(wikiLinkKey rawValue: String) {
+    guard let key = MilkdownWikiLinkKey(rawValue: rawValue) else { return }
+    wikiLinkKeyEvents.send(key)
   }
 }

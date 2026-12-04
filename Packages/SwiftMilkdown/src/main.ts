@@ -1,5 +1,5 @@
 import { defaultValueCtx, Editor, editorViewOptionsCtx, rootCtx, serializerCtx } from '@milkdown/kit/core'
-import { commonmark, linkSchema } from '@milkdown/kit/preset/commonmark'
+import { commonmark } from '@milkdown/kit/preset/commonmark'
 import { gfm } from '@milkdown/kit/preset/gfm'
 import type { EditorView } from '@milkdown/prose/view'
 import { history } from '@milkdown/kit/plugin/history'
@@ -14,7 +14,7 @@ import { linkCardNode, linkCardPlugin } from './linkPreview'
 import { headingBackspacePlugin } from './headingBackspace'
 import { REMOTE_META_KEY } from './remoteTransaction'
 // MiniNote: нативная панель форматирования (см. UPSTREAM.md)
-import { formatStatePlugin, installFormattingBridge } from './minote/formatting'
+import { configureMiniNoteMarkSchema, formatStatePlugin, installFormattingBridge } from './minote/formatting'
 import { configureMarkdownOutput } from './minote/markdownOutput'
 import './minote/overrides.css'
 
@@ -88,16 +88,7 @@ async function createEditor() {
         },
       }))
 
-      // Link mark must not be inclusive: typing right after a link should
-      // start plain text, not extend the link. This matches the standard
-      // rich-text editor convention (see prosemirror-example-setup's link
-      // schema) and is not addressed by Milkdown core (see
-      // https://github.com/Milkdown/milkdown/issues/1835, closed as
-      // "not planned" — app-level schema customization is the expected fix).
-      ctx.update(linkSchema.key, (prev) => (c) => ({
-        ...prev(c),
-        inclusive: false,
-      }))
+      configureMiniNoteMarkSchema(ctx)
 
       // Customize list item markers for modern appearance
       ctx.update(listItemBlockConfig.key, (prev) => ({

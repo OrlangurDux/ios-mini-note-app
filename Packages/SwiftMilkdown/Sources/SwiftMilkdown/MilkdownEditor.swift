@@ -220,6 +220,13 @@ extension MilkdownEditor {
           }
         }
 
+      case "wikilink-key":
+        if let rawKey = body["key"] as? String, let commander = parent.commander {
+          DispatchQueue.main.async {
+            commander.receive(wikiLinkKey: rawKey)
+          }
+        }
+
       case "openURL":
         if let urlString = body["url"] as? String,
           let url = URL(string: urlString)

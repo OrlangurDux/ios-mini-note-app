@@ -18,3 +18,16 @@ body .milkdown-theme-nord {
 body #editor {
   padding: 12px 6px 24px;
 }
+
+/*
+ * Пустая область под последней строкой должна оставаться частью поля ввода:
+ * иначе contenteditable занимает только высоту текста, и тап в середину/низ
+ * большого редактора попадает в контейнер, но не фокусирует ProseMirror.
+ */
+body #editor > div {
+  height: 100%;
+}
+
+body #editor .ProseMirror {
+  min-height: 100%;
+}
