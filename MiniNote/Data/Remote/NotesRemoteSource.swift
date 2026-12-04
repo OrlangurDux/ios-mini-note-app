@@ -30,6 +30,14 @@ struct NotesRemoteSource {
         return response.data.items
     }
 
+    /// §6.4: онлайн-поиск. Тот же конверт ответа, что у list() — items:null при пустом (§5.3)
+    /// обрабатывается общей моделью Items.
+    func search(query: String) async throws -> [NoteDTO] {
+        let encoded = query.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? query
+        let response = try await client.send(path: "/api/v1/notes/search?q=\(encoded)", method: "GET", requiresAuth: true, as: Notes.self)
+        return response.data.items
+    }
+
     /// Подтверждено curl'ом на живом бэкенде (localhost:9077): POST /notes отдаёт не полную
     /// заметку, а {id, message} — возвращаем только серверный id, он и нужен вызывающей стороне.
     func create(_ note: NoteDTO) async throws -> String {

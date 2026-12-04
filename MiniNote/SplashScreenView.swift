@@ -33,9 +33,10 @@ struct SplashScreenView: View {
             }
         }
         .onAppear {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 2){
-                self.isActive = true
-            }
+            // §6.17 ТЗ: на iOS искусственная задержка не нужна и не рекомендуется HIG —
+            // валидность токена проверяется синхронно по локальному exp, стартовый экран
+            // выбирается мгновенно; статичный Launch Screen системы закрывает первый кадр.
+            self.isActive = true
         }
     }
 

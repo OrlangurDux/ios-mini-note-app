@@ -19,10 +19,14 @@ enum CategoryTree {
     static func flattened(_ categories: [Category]) -> [CategoryTreeNode] {
         var result: [CategoryTreeNode] = []
         let byParent = Dictionary(grouping: categories, by: { $0.parentLocalId })
+        // §6.6: цикл в данных (битая синхронизация, правка в обход пикера) не должен вешать
+        // обход — повторно посещённую категорию пропускаем.
+        var visited: Set<UUID> = []
 
         func visit(parentId: UUID?, depth: Int) {
             let children = (byParent[parentId] ?? []).sorted { $0.sort < $1.sort }
-            for child in children {
+            for child in children where !visited.contains(child.localId) {
+                visited.insert(child.localId)
                 result.append(CategoryTreeNode(category: child, depth: depth))
                 visit(parentId: child.localId, depth: depth + 1)
             }

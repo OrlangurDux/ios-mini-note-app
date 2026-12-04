@@ -29,6 +29,21 @@ struct NotesRepository {
         return list().filter { $0.title.lowercased().contains(q) || $0.note.lowercased().contains(q) }
     }
 
+    /// §6.4: онлайн-поиск `/notes/search`; офлайн или сетевая ошибка — nil (вызывающая сторона
+    /// тихо откатывается на локальный поиск без ошибки в UI). Серверные результаты маппятся
+    /// на локальные сущности по serverId — данные зеркалируются, а редактировать/открывать
+    /// нужно локальную запись. Заметки, которых нет в локальном кэше (ещё не дотянуты),
+    /// пропускаются — после pull появятся и в результатах.
+    func searchOnline(_ query: String) async -> [Note]? {
+        guard let dtos = try? await remote.search(query: query) else { return nil }
+        let serverIds = dtos.map { $0.id }.filter { !$0.isEmpty }
+        var byServerId: [String: Note] = [:]
+        for note in list() {
+            if let serverId = note.serverId { byServerId[serverId] = note }
+        }
+        return serverIds.compactMap { byServerId[$0] }
+    }
+
     func categoryName(for note: Note, categories: [Category]) -> String? {
         guard let id = note.categoryLocalId else { return nil }
         return categories.first(where: { $0.localId == id })?.name

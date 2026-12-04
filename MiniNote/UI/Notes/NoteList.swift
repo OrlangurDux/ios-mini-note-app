@@ -28,6 +28,9 @@ struct NoteList: View {
     /// §6.18: один активный фильтр, хранится строкой в UserDefaults (переживает запуск).
     @AppStorage(NoteFilterStore.key) private var storedFilter = NoteFilter.all.rawValue
     @State private var isSearchPresented = false
+    /// §6.4: результаты онлайн-поиска; nil — поиск офлайн/ошибка сети/не выполнялся,
+    /// тогда работает тихий локальный fallback.
+    @State private var onlineSearchResults: [Note]?
     @Binding var selection: Note?
     /// Как показать редактор новой заметки решает вызывающая сторона (AdaptiveShell) — на
     /// iPhone это push поверх списка, на iPad/Mac список остаётся на месте, а редактор
@@ -60,7 +63,14 @@ struct NoteList: View {
     }
 
     private var filteredNotes: [Note] {
-        var result = searchText.isEmpty ? notes : NotesRepository(context: modelContext).search(searchText)
+        var result: [Note]
+        if searchText.isEmpty {
+            result = notes
+        } else if let onlineSearchResults {
+            result = onlineSearchResults
+        } else {
+            result = NotesRepository(context: modelContext).search(searchText)
+        }
 
         switch filter {
         case .all:
@@ -185,10 +195,27 @@ struct NoteList: View {
                     .accessibilityIdentifier("notes.sync")
                 }
             }
+            // Только на узком экране (iPhone): там чип «Избранное» уезжает в прокрутку панели
+            // фильтров, а в тулбаре место есть. На iPad/Mac чип и так на виду.
+            if horizontalSizeClass == .compact {
+                ToolbarItem {
+                    Button {
+                        filterBinding.wrappedValue = favoritesOnly ? .all : .starred
+                    } label: {
+                        Label("Favorites", systemImage: favoritesOnly ? "star.circle.fill" : "star.circle")
+                            .foregroundStyle(favoritesOnly ? Color.yellow : Color.secondary)
+                    }
+                    .accessibilityAddTraits(favoritesOnly ? .isSelected : [])
+                }
+            }
             ToolbarItem {
                 Button(action: onAddNote) {
                     Label("Add note", systemImage: "note.text.badge.plus")
                 }
+                // §6.20: ⌘K быстрое создание (macOS/iPad-клавиатура). ⌘N из меню-команд
+                // остаётся платформенным дубликатом; внутри Milkdown-редактора хоткей
+                // перехватывает WKWebView — то же принятое ограничение, что у веба.
+                .keyboardShortcut("k", modifiers: .command)
             }
         }
         // Раньше синк экрана полагался только на опциональные триггеры (логин/сеть/фон) и
@@ -197,6 +224,18 @@ struct NoteList: View {
         // Явный тап синка при каждом появлении экрана убирает эту неопределённость.
         .task {
             SyncScheduler.shared.triggerOpportunistic()
+        }
+        // §6.4: онлайн-поиск /notes/search с локальным fallback. task(id:) сам отменяет
+        // предыдущий запуск при новом вводе — это и есть дебаунс; ошибка сети/офлайн
+        // тихо оставляет локальный поиск (onlineSearchResults = nil).
+        .task(id: searchText) {
+            guard !searchText.isEmpty else {
+                onlineSearchResults = nil
+                return
+            }
+            try? await Task.sleep(nanoseconds: 400_000_000)
+            guard !Task.isCancelled else { return }
+            onlineSearchResults = await NotesRepository(context: modelContext).searchOnline(searchText)
         }
         // Mac: меню-команда ⌘N (§6.12, M5) — мост от Commands сцены к текущему экрану.
         // ⌘F не сделан: программный фокус на поле .searchable (searchFocused) появился только
@@ -256,6 +295,14 @@ private struct NoteRow: View {
                 BadgeView(text: statusDisplayName(note.status), systemImage: statusSystemImage(note.status))
             }
             .padding(.top, 2)
+            // §6.4: счётчик слов (плюрализованный, §10.1) и относительное время обновления.
+            HStack(spacing: 8) {
+                Text(WordCount.localized(WordCount.count(in: note.note)))
+                Text("·")
+                Text(WordCount.relativeTime(note.updatedAt))
+            }
+            .font(.caption2)
+            .foregroundStyle(.tertiary)
         }
         .padding(.vertical, 4)
         // Без этих двух модификаторов VStack сжимается по контенту и кликабельны только сами
