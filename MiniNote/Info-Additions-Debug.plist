@@ -19,10 +19,17 @@
 	<array>
 		<string>fetch</string>
 	</array>
+	<!-- §6.17: фирменная заставка показывается системным launch screen (он живёт до первого
+	     кадра приложения, SwiftUI-сплэш без искусственной задержки не успевает отрисоваться).
+	     Картинка центрируется поверх SplashBackground — композиция бесшовная, т.к. фон у них общий. -->
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIColorName</key>
 		<string>SplashBackground</string>
+		<key>UIImageName</key>
+		<string>SplashPortraitTall</string>
+		<key>UIImageRespectsSafeAreaInsets</key>
+		<false/>
 	</dict>
 </dict>
 </plist>
