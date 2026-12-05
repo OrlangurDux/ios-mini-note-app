@@ -1,0 +1,40 @@
+# macOS
+.DS_Store
+
+# Xcode user-specific state
+xcuserdata/
+*.xcuserstate
+*.xcscmblueprint
+*.xccheckout
+
+# Xcode build products
+DerivedData/
+build/
+Build/
+*.ipa
+*.xcarchive
+*.dSYM
+*.dSYM.zip
+
+# SwiftPM/Xcode package build artifacts
+.build/
+.swiftpm/
+node_modules/
+
+# Local AI/agent tooling state — internal working notes, not part of the app
+.claude/
+/AGENTS.md
+/CLAUDE_HISTORY.md
+
+# Design/source asset pack — kept locally, not part of the application repository
+/MiniNoteAppPack/
+
+# Signing material and local secrets — never commit
+*.p12
+*.cer
+*.mobileprovision
+*.key
+*.pem
+AuthKey_*.p8
+.env
+.env.*

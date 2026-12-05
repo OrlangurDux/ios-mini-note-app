@@ -1,0 +1,83 @@
+name: CI
+
+on:
+  push:
+    branches: [master, main, dev, 'feature/**']
+  pull_request:
+    branches: [master, main, dev]
+
+jobs:
+  build-test:
+    runs-on: xcode-27
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 22
+
+      - name: Build and typecheck web editor bundle
+        working-directory: Packages/SwiftMilkdown
+        env:
+          COREPACK_ENABLE_DOWNLOAD_PROMPT: 0
+          CI: true
+        run: |
+          corepack enable
+          pnpm install --frozen-lockfile
+          pnpm typecheck
+          pnpm build
+
+      - name: Verify generated editor bundle is committed
+        run: git diff --exit-code -- Packages/SwiftMilkdown/Sources/SwiftMilkdown/Resources/Editor
+
+      - name: Select iOS Simulator
+        run: |
+          python3 <<'PY'
+          import json, os, subprocess, sys
+
+          data = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "-j"]))
+          candidates = []
+          for runtime, devices in data.get("devices", {}).items():
+              if "SimRuntime.iOS" not in runtime:
+                  continue
+              for device in devices:
+                  if device.get("isAvailable") and device.get("name", "").startswith("iPhone"):
+                      candidates.append((runtime, device["name"]))
+
+          if not candidates:
+              sys.exit("No available iPhone simulator found")
+
+          runtime, name = candidates[-1]
+          print(f"Using iOS Simulator: {name} ({runtime})")
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
+              env.write(f"SIMULATOR_NAME={name}\n")
+          PY
+
+      - name: Unit tests on iOS Simulator
+        run: |
+          mkdir -p build
+          xcodebuild test \
+            -project MiniNote.xcodeproj \
+            -scheme MiniNote \
+            -destination "platform=iOS Simulator,name=${SIMULATOR_NAME}" \
+            -only-testing:MiniNoteTests \
+            -parallel-testing-enabled NO \
+            -resultBundlePath build/MiniNoteUnitTests.xcresult \
+            -onlyUsePackageVersionsFromResolvedFile
+
+      - name: macOS build
+        run: |
+          xcodebuild build \
+            -project MiniNote.xcodeproj \
+            -scheme MiniNote \
+            -destination 'platform=macOS,arch=arm64' \
+            -onlyUsePackageVersionsFromResolvedFile \
+            CODE_SIGNING_ALLOWED=NO
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: xcode-test-results
+          path: build/*.xcresult
+          if-no-files-found: ignore
