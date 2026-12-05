@@ -84,7 +84,7 @@ Locally this can also be done through Docker with `./scripts/build-editor.sh`. C
 - `.github/workflows/ci.yml` runs on pushes and pull requests: editor typecheck/build, generated-bundle freshness check, iOS Simulator unit tests, and a macOS build.
 - `.github/workflows/release.yml` runs on tags `v*` and produces a signed iOS `.ipa` plus `.xcarchive.zip` as GitHub release assets.
 
-The release tag must exactly match `MARKETING_VERSION` in `MiniNote.xcodeproj/project.pbxproj` prefixed with `v` (for example, `v1.0` for `MARKETING_VERSION = 1.0`).
+The release tag must exactly match `MARKETING_VERSION` in `MiniNote.xcodeproj/project.pbxproj` prefixed with `v` (for example, `v1.0.0` for `MARKETING_VERSION = 1.0.0`).
 
 ### Release secrets
 
