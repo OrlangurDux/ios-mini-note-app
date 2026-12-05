@@ -11,33 +11,41 @@ import SwiftUI
 
 private let statuses = ["public", "archive", "draft"]
 
-/// Единый активный фильтр списка (§6.18). Сериализуется в строку
-/// `all | starred | status:<apiValue> | category:<localId>`.
-enum NoteFilter: Equatable {
-    case all
-    case starred
-    case status(String)
-    case category(UUID)
+/// Комбинируемый фильтр списка (§6.18 v2.1): три независимых измерения — статус, категория,
+/// «Избранное» — накладываются одновременно по AND. Сериализуется в строку активных частей
+/// через `+` в фиксированном порядке: `status:<apiValue>+category:<localId>+starred`
+/// (отсутствующие измерения опускаются; пустая/`all` — всё сброшено).
+struct NoteFilter: Equatable {
+    var status: String?
+    var category: UUID?
+    var starred = false
+
+    init() {}
+
+    var isEmpty: Bool { status == nil && category == nil && !starred }
 
     var rawValue: String {
-        switch self {
-        case .all: "all"
-        case .starred: "starred"
-        case .status(let value): "status:\(value)"
-        case .category(let id): "category:\(id.uuidString)"
-        }
+        if isEmpty { return "all" }
+        var parts: [String] = []
+        if let status { parts.append("status:\(status)") }
+        if let category { parts.append("category:\(category.uuidString)") }
+        if starred { parts.append("starred") }
+        return parts.joined(separator: "+")
     }
 
-    /// Неизвестное или повреждённое значение трактуется как «Все».
+    /// Неизвестные части игнорируются, известные сохраняются.
     init(rawValue: String) {
-        if rawValue == "starred" {
-            self = .starred
-        } else if rawValue.hasPrefix("status:"), case let value = String(rawValue.dropFirst(7)), statuses.contains(value) {
-            self = .status(value)
-        } else if rawValue.hasPrefix("category:"), let id = UUID(uuidString: String(rawValue.dropFirst(9))) {
-            self = .category(id)
-        } else {
-            self = .all
+        self.init()
+        guard rawValue != "all" else { return }
+        for part in rawValue.split(separator: "+") {
+            if part == "starred" {
+                starred = true
+            } else if part.hasPrefix("status:") {
+                let value = String(part.dropFirst(7))
+                if statuses.contains(value) { status = value }
+            } else if part.hasPrefix("category:"), let id = UUID(uuidString: String(part.dropFirst(9))) {
+                category = id
+            }
         }
     }
 }
@@ -51,9 +59,12 @@ extension Notification.Name {
 enum NoteFilterStore {
     static let key = "noteFilter"
 
-    /// Тап по категории: фильтр заменяется на неё (прежний статус/«Избранное» сбрасываются).
+    /// Тап по категории в «Категориях»: выставляет измерение категории, остальные измерения
+    /// сбрасываются (явный жест «покажи именно эту категорию», §6.18).
     static func show(category: Category) {
-        UserDefaults.standard.set(NoteFilter.category(category.localId).rawValue, forKey: key)
+        var value = NoteFilter()
+        value.category = category.localId
+        UserDefaults.standard.set(value.rawValue, forKey: key)
         NotificationCenter.default.post(name: .miniNoteCategoryFilterOpened, object: nil)
     }
 
@@ -67,13 +78,9 @@ struct NoteFilterBar: View {
     @Binding var filter: NoteFilter
     let categories: [Category]
 
-    private var statusFilter: String? {
-        if case .status(let value) = filter { value } else { nil }
-    }
+    private var statusFilter: String? { filter.status }
 
-    private var categoryFilter: UUID? {
-        if case .category(let id) = filter { id } else { nil }
-    }
+    private var categoryFilter: UUID? { filter.category }
 
     private var categoryFilterLabel: String {
         guard let categoryFilter else { return String(localized: "Category") }
@@ -84,8 +91,9 @@ struct NoteFilterBar: View {
         ScrollViewReader { proxy in
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                FilterChip(text: Text("All"), isSelected: filter == .all) {
-                    filter = .all
+                // «Все» — не измерение, а сброс всей комбинации; подсвечен, когда ничего не активно.
+                FilterChip(text: Text("All"), isSelected: filter.isEmpty) {
+                    filter = NoteFilter()
                 }
                 ForEach(statuses, id: \.self) { status in
                     FilterChip(
@@ -93,7 +101,7 @@ struct NoteFilterBar: View {
                         systemImage: statusSystemImage(status),
                         isSelected: statusFilter == status
                     ) {
-                        filter = (statusFilter == status) ? .all : .status(status)
+                        filter.status = (statusFilter == status) ? nil : status
                     }
                 }
 
@@ -103,7 +111,7 @@ struct NoteFilterBar: View {
                 Menu {
                     Picker("Category", selection: Binding<UUID?>(
                         get: { categoryFilter },
-                        set: { filter = $0.map(NoteFilter.category) ?? .all }
+                        set: { filter.category = $0 }
                     )) {
                         Text("All").tag(UUID?.none)
                         ForEach(CategoryTree.flattened(categories)) { node in
@@ -129,8 +137,8 @@ struct NoteFilterBar: View {
 
                 Spacer(minLength: 8)
 
-                FilterChip(text: Text("Favorites"), systemImage: "star.fill", isSelected: filter == .starred) {
-                    filter = (filter == .starred) ? .all : .starred
+                FilterChip(text: Text("Favorites"), systemImage: "star.fill", isSelected: filter.starred) {
+                    filter.starred.toggle()
                 }
             }
             .padding(.horizontal)

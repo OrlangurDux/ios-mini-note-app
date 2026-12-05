@@ -26,7 +26,7 @@ struct NoteList: View {
     @Query(sort: \Category.sort) private var categories: [Category]
     @State private var searchText = ""
     /// §6.18: один активный фильтр, хранится строкой в UserDefaults (переживает запуск).
-    @AppStorage(NoteFilterStore.key) private var storedFilter = NoteFilter.all.rawValue
+    @AppStorage(NoteFilterStore.key) private var storedFilter = NoteFilter().rawValue
     @State private var isSearchPresented = false
     /// §6.4: результаты онлайн-поиска; nil — поиск офлайн/ошибка сети/не выполнялся,
     /// тогда работает тихий локальный fallback.
@@ -43,11 +43,12 @@ struct NoteList: View {
     /// Правка из свайпа по строке: контейнер (AdaptiveShell) решает, push это или detail-колонка.
     let onEditNote: (Note) -> Void
 
-    /// Сохранённая категория могла быть удалена — тогда фильтр считается «Все», а не пустым списком.
+    /// Сохранённая категория могла быть удалена — тогда снимается только измерение категории,
+    /// остальные измерения комбинации сохраняются (§6.18 «Целостность»).
     private var filter: NoteFilter {
-        let value = NoteFilter(rawValue: storedFilter)
-        if case .category(let id) = value, !categories.contains(where: { $0.localId == id }) {
-            return .all
+        var value = NoteFilter(rawValue: storedFilter)
+        if let id = value.category, !categories.contains(where: { $0.localId == id }) {
+            value.category = nil
         }
         return value
     }
@@ -56,7 +57,36 @@ struct NoteList: View {
         Binding(get: { filter }, set: { storedFilter = $0.rawValue })
     }
 
-    private var favoritesOnly: Bool { filter == .starred }
+    private var favoritesOnly: Bool { filter.starred }
+
+    @ViewBuilder
+    private func trailingSwipeActions(for note: Note) -> some View {
+        Button(role: .destructive) {
+            if selection == note { selection = nil }
+            NotesRepository(context: modelContext).delete(note)
+        } label: {
+            Label("Delete", systemImage: "trash")
+        }
+        Button {
+            onEditNote(note)
+        } label: {
+            Label("Edit", systemImage: "pencil")
+        }
+        .tint(.accentColor)
+    }
+
+    @ViewBuilder
+    private func leadingSwipeActions(for note: Note) -> some View {
+        Button {
+            NotesRepository(context: modelContext).toggleFavorite(note)
+        } label: {
+            Label(
+                note.isStarred ? "Unstar" : "Star",
+                systemImage: note.isStarred ? "star.slash" : "star"
+            )
+        }
+        .tint(.yellow)
+    }
 
     private var filterBar: some View {
         NoteFilterBar(filter: filterBinding, categories: categories)
@@ -72,14 +102,14 @@ struct NoteList: View {
             result = NotesRepository(context: modelContext).search(searchText)
         }
 
-        switch filter {
-        case .all:
-            break
-        case .starred:
+        // §6.18 v2.1: измерения независимы и комбинируются по AND.
+        if filter.starred {
             result = result.filter(\.isStarred)
-        case .status(let status):
+        }
+        if let status = filter.status {
             result = result.filter { $0.status == status }
-        case .category(let categoryFilter):
+        }
+        if let categoryFilter = filter.category {
             // §6.5: фильтр по категории включает вложенные — переиспользуем дерево из M6.
             let ids = CategoryTree.idsIncludingDescendants(of: categoryFilter, in: categories)
             result = result.filter { note in
@@ -120,31 +150,8 @@ struct NoteList: View {
                                 }
                                 .buttonStyle(.plain)
                                 .listRowBackground(selection == note ? Color.accentColor.opacity(0.12) : nil)
-                                .swipeActions(edge: .trailing) {
-                                    Button(role: .destructive) {
-                                        if selection == note { selection = nil }
-                                        NotesRepository(context: modelContext).delete(note)
-                                    } label: {
-                                        Label("Delete", systemImage: "trash")
-                                    }
-                                    Button {
-                                        onEditNote(note)
-                                    } label: {
-                                        Label("Edit", systemImage: "pencil")
-                                    }
-                                    .tint(.accentColor)
-                                }
-                                .swipeActions(edge: .leading) {
-                                    Button {
-                                        NotesRepository(context: modelContext).toggleFavorite(note)
-                                    } label: {
-                                        Label(
-                                            note.isStarred ? "Unstar" : "Star",
-                                            systemImage: note.isStarred ? "star.slash" : "star"
-                                        )
-                                    }
-                                    .tint(.yellow)
-                                }
+                                .swipeActions(edge: .trailing) { trailingSwipeActions(for: note) }
+                                .swipeActions(edge: .leading) { leadingSwipeActions(for: note) }
                             }
                         }
                         .refreshable {
@@ -154,7 +161,14 @@ struct NoteList: View {
                 }
             }
         }
+        // iOS: строка поиска всегда видна. При инлайн-заголовке автоматический режим прячет её
+        // в «свёрнутое» состояние, и после перехода в заметку и «Назад» она пропадала.
+        #if os(iOS)
+        .searchable(text: $searchText, isPresented: $isSearchPresented,
+                    placement: .navigationBarDrawer(displayMode: .always))
+        #else
         .searchable(text: $searchText, isPresented: $isSearchPresented)
+        #endif
         // §6.18: тап по категории в «Категориях» закрывает открытый поиск — иначе его результаты
         // перекрыли бы выбранную категорию.
         .onReceive(NotificationCenter.default.publisher(for: .miniNoteCategoryFilterOpened)) { _ in
@@ -167,19 +181,6 @@ struct NoteList: View {
         .navigationBarTitleDisplayMode(.inline)
         #endif
         .toolbar {
-            // Только на узком экране (iPhone): там чип «Избранное» уезжает в прокрутку панели
-            // фильтров, а в тулбаре место есть. На iPad/Mac чип и так на виду.
-            if horizontalSizeClass == .compact {
-                ToolbarItem {
-                    Button {
-                        filterBinding.wrappedValue = favoritesOnly ? .all : .starred
-                    } label: {
-                        Label("Favorites", systemImage: favoritesOnly ? "star.circle.fill" : "star.circle")
-                            .foregroundStyle(favoritesOnly ? Color.yellow : Color.secondary)
-                    }
-                    .accessibilityAddTraits(favoritesOnly ? .isSelected : [])
-                }
-            }
             // §6.4: ручная синхронизация; пока цикл идёт — компактный индикатор вместо кнопки.
             ToolbarItem {
                 if syncEngine.isSyncing {
@@ -200,7 +201,7 @@ struct NoteList: View {
             if horizontalSizeClass == .compact {
                 ToolbarItem {
                     Button {
-                        filterBinding.wrappedValue = favoritesOnly ? .all : .starred
+                        filterBinding.wrappedValue.starred.toggle()
                     } label: {
                         Label("Favorites", systemImage: favoritesOnly ? "star.circle.fill" : "star.circle")
                             .foregroundStyle(favoritesOnly ? Color.yellow : Color.secondary)
