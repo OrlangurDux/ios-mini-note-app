@@ -59,9 +59,10 @@ struct FeedbackRepository {
     private struct RequestBody: Codable {
         let name: String
         let phone: String
+        let message: String
     }
 
-    func send(name: String, phone: String) async -> FeedbackOutcome {
+    func send(name: String, phone: String, message: String) async -> FeedbackOutcome {
         let baseURL = await ActiveServerHolder.shared.baseURL
         guard let url = URL(string: baseURL + "/api/v1/send/request") else {
             return .failure(NSLocalizedString("Server address is not correct", comment: ""))
@@ -72,7 +73,7 @@ struct FeedbackRepository {
         request.addValue("application/json", forHTTPHeaderField: "Content-Type")
         let token = KeychainStore.read(for: KeychainKey.accessToken) ?? ""
         request.addValue("Bearer " + token, forHTTPHeaderField: "Authorization")
-        request.httpBody = try? JSONEncoder().encode(RequestBody(name: name, phone: phone))
+        request.httpBody = try? JSONEncoder().encode(RequestBody(name: name, phone: phone, message: message))
 
         do {
             let (data, response) = try await URLSession.shared.data(for: request)

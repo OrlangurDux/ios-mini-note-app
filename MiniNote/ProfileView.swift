@@ -14,8 +14,6 @@ struct ProfileView: View {
     @State private var profile = Profile()
     @State private var errorMessage: String?
     private let profileRepository = ProfileRepository()
-    @StateObject private var deletion = AccountDeletionModel()
-    @State private var isConfirmingDeletion = false
 
     var body: some View {
         VStack {
@@ -58,40 +56,6 @@ struct ProfileView: View {
             }
 
             Spacer()
-
-            // §6.16: деструктивное действие под «Выйти», визуально отделено от остальных.
-            VStack(spacing: 8) {
-                if let deletionError = deletion.errorMessage {
-                    Text(deletionError).font(.caption).foregroundStyle(.red)
-                }
-                Button(role: .destructive) {
-                    isConfirmingDeletion = true
-                } label: {
-                    HStack {
-                        if deletion.isDeleting { ProgressView() }
-                        Text("Delete account")
-                    }
-                    .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.bordered)
-                .disabled(deletion.isDeleting)
-                .accessibilityIdentifier("profile.deleteAccount")
-            }
-            .padding()
-        }
-        .confirmationDialog("Delete account", isPresented: $isConfirmingDeletion, titleVisibility: .visible) {
-            Button("Delete", role: .destructive) {
-                Task {
-                    if await deletion.delete() {
-                        // Как «Выйти»: кэш, outbox, фильтр и токен; список серверов не трогается.
-                        AppDataReset.clearNotesAndCategories(context: modelContext)
-                        userData.logout()
-                    }
-                }
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("Your account and all your notes and categories will be permanently deleted from the server and from this device. This action cannot be undone.")
         }
         // Text(_:), не String: смешивать литерал с profile.name (String) в тернарнике даёт
         // общий тип String, который .navigationTitle не локализует (тот же нюанс, что и с

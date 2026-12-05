@@ -15,6 +15,10 @@ struct SettingsView: View {
     @AppStorage(ThemeSettings.useSystemThemeKey) private var useSystemTheme = true
     @AppStorage(ThemeSettings.isDarkThemeKey) private var isDarkTheme = false
     @Environment(\.colorScheme) private var currentColorScheme
+    @Environment(\.modelContext) private var modelContext
+    @EnvironmentObject private var userData: UserData
+    @StateObject private var deletion = AccountDeletionModel()
+    @State private var isConfirmingDeletion = false
 
     @State private var profile: Profile?
     @State private var isTwoFactorBusy = false
@@ -58,8 +62,40 @@ struct SettingsView: View {
             Section {
                 NavigationLink("About", destination: AboutView())
             }
+
+            // §6.16: деструктивное действие — отдельной секцией внизу настроек, под «Выйти».
+            Section {
+                Button(role: .destructive) {
+                    isConfirmingDeletion = true
+                } label: {
+                    HStack {
+                        Text("Delete account")
+                        Spacer()
+                        if deletion.isDeleting { ProgressView() }
+                    }
+                }
+                .disabled(deletion.isDeleting)
+                .accessibilityIdentifier("profile.deleteAccount")
+                if let deletionError = deletion.errorMessage {
+                    Text(deletionError).font(.caption).foregroundStyle(.red)
+                }
+            }
         }
         .navigationTitle("Settings")
+        .confirmationDialog("Delete account", isPresented: $isConfirmingDeletion, titleVisibility: .visible) {
+            Button("Delete", role: .destructive) {
+                Task {
+                    if await deletion.delete() {
+                        // Как «Выйти»: кэш, outbox, фильтр и токен; список серверов не трогается.
+                        AppDataReset.clearNotesAndCategories(context: modelContext)
+                        userData.logout()
+                    }
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Your account and all your notes and categories will be permanently deleted from the server and from this device. This action cannot be undone.")
+        }
         .sheet(item: $twoFactorSetup) { setup in
             TwoFactorSetupView(setupInfo: setup)
         }

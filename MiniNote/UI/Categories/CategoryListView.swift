@@ -41,10 +41,17 @@ struct CategoryListView: View {
                         Button {
                             onOpen(node.category)
                         } label: {
-                            Label(node.category.name, systemImage: "folder")
-                                .padding(.leading, CGFloat(node.depth) * 16)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .contentShape(Rectangle())
+                            HStack {
+                                Label(node.category.name, systemImage: "folder")
+                                    .padding(.leading, CGFloat(node.depth) * 16)
+                                Spacer()
+                                // Тап открывает заметки категории — стрелка подсказывает переход.
+                                Image(systemName: "chevron.right")
+                                    .font(.footnote.weight(.semibold))
+                                    .foregroundStyle(.tertiary)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .listRowBackground(selection == node.category ? Color.accentColor.opacity(0.12) : nil)

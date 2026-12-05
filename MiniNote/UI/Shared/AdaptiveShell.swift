@@ -79,9 +79,17 @@ private struct CompactShell: View {
                                     LinkedNoteView(id: id)
                                         .environment(\.openNoteLink, { linkPath.append($0) })
                                 }
-                                .navigationDestination(for: EditNoteRoute.self) { EditNoteDestination(id: $0.id) }
+                                .navigationDestination(for: EditNoteRoute.self) { route in
+                                    EditNoteDestination(id: route.id)
+                                        .environment(\.closeEditor, { if linkPath.count > 0 { linkPath.removeLast() } })
+                                }
                         }
                         .environment(\.openNoteLink, { linkPath.append($0) })
+                        // Вернулись к списку (path пуст) — выбор снимается, повторный тап по той
+                        // же заметке снова откроет её.
+                        .onChange(of: linkPath.count) { _, count in
+                            if count == 0 { selectedNote = nil }
+                        }
                     } else {
                         NavigationStack {
                             content(for: section)
@@ -108,8 +116,11 @@ private struct CompactShell: View {
                 onAddNote: { isCreatingNote = true },
                 onEditNote: { editingNote = $0 }
             )
-                .navigationDestination(item: $selectedNote) { note in
-                    NoteDetailView(note: note)
+                // Выбор заметки — тоже элемент path, а не navigationDestination(item:): item-пуш
+                // SwiftUI держит поверх path-пушей, и просмотр заметки всплывал над только что
+                // открытой правкой (кнопка «Изменить» открывала просмотр, правка — под ним).
+                .onChange(of: selectedNote) { _, note in
+                    if let note { linkPath.append(note.localId) }
                 }
                 .navigationDestination(isPresented: $isCreatingNote) {
                     NoteEdit(existingNote: nil)
@@ -189,7 +200,10 @@ private struct RegularShell: View {
                         LinkedNoteView(id: id)
                             .environment(\.openNoteLink, { linkPath.append($0) })
                     }
-                    .navigationDestination(for: EditNoteRoute.self) { EditNoteDestination(id: $0.id) }
+                    .navigationDestination(for: EditNoteRoute.self) { route in
+                                    EditNoteDestination(id: route.id)
+                                        .environment(\.closeEditor, { if linkPath.count > 0 { linkPath.removeLast() } })
+                                }
             }
             .environment(\.openNoteLink, { linkPath.append($0) })
             // Та же защита для detail-колонки: NoteDetailView пушит NoteEdit через

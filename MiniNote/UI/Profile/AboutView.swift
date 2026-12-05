@@ -2,8 +2,8 @@
 //  AboutView.swift
 //  MiniNote
 //
-//  §6.11: название/версия/автор из GET /version + форма обратной связи (только имя+телефон,
-//  без свободного текста, по контракту API) — с явной обработкой известного 404 (§5.6).
+//  §6.11: название/версия/автор из GET /version + форма обратной связи (имя, телефон и текст
+//  сообщения — поле `message` JSON-запроса) — с явной обработкой известного 404 (§5.6).
 //
 
 import SwiftUI
@@ -12,6 +12,7 @@ struct AboutView: View {
     @State private var versionInfo: VersionInfo?
     @State private var name: String = ""
     @State private var phone: String = ""
+    @State private var message: String = ""
     @State private var isSending = false
     @State private var feedbackMessage: String?
     @State private var feedbackIsError = false
@@ -19,7 +20,7 @@ struct AboutView: View {
     private let feedbackRepository = FeedbackRepository()
 
     private var isSendDisabled: Bool {
-        name.isEmpty || phone.isEmpty || isSending
+        name.isEmpty || phone.isEmpty || message.isEmpty || isSending
     }
 
     var body: some View {
@@ -40,6 +41,8 @@ struct AboutView: View {
                     #if os(iOS)
                     .keyboardType(.phonePad)
                     #endif
+                TextField("Message", text: $message, axis: .vertical)
+                    .lineLimit(3...8)
                 if let feedbackMessage {
                     Text(feedbackMessage)
                         .font(.caption)
@@ -60,7 +63,7 @@ struct AboutView: View {
         isSending = true
         feedbackMessage = nil
         Task {
-            let result = await feedbackRepository.send(name: name, phone: phone)
+            let result = await feedbackRepository.send(name: name, phone: phone, message: message)
             isSending = false
             switch result {
             case .success:
@@ -68,6 +71,7 @@ struct AboutView: View {
                 feedbackMessage = NSLocalizedString("Thank you, we'll get back to you.", comment: "")
                 name = ""
                 phone = ""
+                message = ""
             case .failure(let message):
                 feedbackIsError = true
                 feedbackMessage = message
